@@ -88,9 +88,10 @@ const uint8_t MIKROTIK_BSSID[6] = {0xF6, 0x1E, 0x57, 0xE5, 0x59, 0xAB};
 const int     MIKROTIK_CHANNEL  = 1;
 const bool    USE_DIRECT_BSSID  = true; // Langsung tembak ke BSSID MikroTik tanpa perlu scan broadcast SSID
 
-// IP server backend FastAPI
+// IP server backend Raspberry Pi
+// Menggunakan Port 80 (HTTP Standar / Nginx Reverse Proxy) sesuai topologi proposal
 const char* SERVER_HOST   = "192.168.10.10";
-const int   SERVER_PORT   = 8000;
+const int   SERVER_PORT   = 80;
 
 // Parameter pengujian
 String roomId             = "GSG210";
@@ -424,7 +425,7 @@ void captureAndVerifyFace() {
     }
   } else {
     Serial.printf("[HTTP ERROR] (%d): %s\n", httpCode, http.errorToString(httpCode).c_str());
-    Serial.println("  -> Cek: backend jalan? IP benar? firewall MikroTik izinkan port 8000?");
+    Serial.println("  -> Cek: backend jalan? IP benar? firewall MikroTik izinkan port 80?");
     buzzerCondition5_NoFace();
   }
 
