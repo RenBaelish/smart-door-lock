@@ -81,6 +81,13 @@
 const char* WIFI_SSID     = "Door-Net";
 const char* WIFI_PASSWORD = "PasswordDoor";
 
+// Konfigurasi BSSID & Kanal MikroTik Virtual-AP3 (Mendukung 100% Hidden SSID)
+// Sesuai proposal: SSID Door-Net disembunyikan (hide-ssid=yes) agar tidak terlihat publik.
+// BSSID Virtual-AP3 dari MikroTik: F6:1E:57:E5:59:AB di Kanal 1 (2412 MHz)
+const uint8_t MIKROTIK_BSSID[6] = {0xF6, 0x1E, 0x57, 0xE5, 0x59, 0xAB};
+const int     MIKROTIK_CHANNEL  = 1;
+const bool    USE_DIRECT_BSSID  = true; // Langsung tembak ke BSSID MikroTik tanpa perlu scan broadcast SSID
+
 // IP server backend FastAPI
 const char* SERVER_HOST   = "192.168.10.10";
 const int   SERVER_PORT   = 8000;
@@ -90,7 +97,7 @@ String roomId             = "GSG210";
 bool   bypassSchedule     = true;   // true = abaikan jadwal (wajah terdaftar langsung ACCEPT)
 bool   useFlashOnCapture  = true;   // flash menyala saat capture
 bool   enableUltrasonic   = true;   // deteksi otomatis sensor
-bool   printLiveSensorLog = true;   // log jarak tiap 1 detik
+bool   printLiveSensorLog = true;   // cobalog jarak tiap 1 detik
 
 const float TRIGGER_DISTANCE_CM = 15.0f;  // Memicu hitung mundur jika jarak <= 5.0 cm
 const float CANCEL_DISTANCE_CM  = 20.0f;  // Hitung mundur batal jika objek menjauh > 8.0 cm
@@ -442,30 +449,39 @@ void connectToWiFiNetwork() {
     esp_wifi_set_config(WIFI_IF_STA, &conf);
   }
 
-  // 2. Active Probe Scan untuk memancing respons beacon dari Hidden SSID MikroTik
-  Serial.println("[WI-FI] Memindai kanal 2.4 GHz untuk mendeteksi AP MikroTik...");
-  int n = WiFi.scanNetworks(false, true); // true = active probe scan for hidden networks
-  int targetChannel = 0;
-  uint8_t targetBSSID[6];
-  bool found = false;
-
-  for (int i = 0; i < n; i++) {
-    if (WiFi.SSID(i) == WIFI_SSID) {
-      targetChannel = WiFi.channel(i);
-      memcpy(targetBSSID, WiFi.BSSID(i), 6);
-      found = true;
-      Serial.printf("  -> Ditemukan AP '%s' [Kanal %d, BSSID: %s, Sinyal: %d dBm]\n",
-                    WIFI_SSID, targetChannel, WiFi.BSSIDstr(i).c_str(), WiFi.RSSI(i));
-      break;
-    }
-  }
-
-  if (found) {
-    Serial.println("  -> Mengunci koneksi langsung ke Channel & BSSID AP MikroTik...");
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD, targetChannel, targetBSSID);
+  // 2. Jika USE_DIRECT_BSSID aktif, langsung kunci ke MAC Address & Kanal Virtual-AP3 MikroTik.
+  // Ini adalah cara resmi & paling reliabel untuk menghubungkan ESP32 ke HIDDEN SSID tanpa delay scanning!
+  if (USE_DIRECT_BSSID) {
+    Serial.printf("  -> Mengunci koneksi langsung ke BSSID MikroTik [%02X:%02X:%02X:%02X:%02X:%02X, Kanal %d] (Hidden SSID Aktif)...\n",
+                  MIKROTIK_BSSID[0], MIKROTIK_BSSID[1], MIKROTIK_BSSID[2],
+                  MIKROTIK_BSSID[3], MIKROTIK_BSSID[4], MIKROTIK_BSSID[5], MIKROTIK_CHANNEL);
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD, MIKROTIK_CHANNEL, MIKROTIK_BSSID);
   } else {
-    Serial.println("  -> Mengirim Probe Request langsung ke AP MikroTik...");
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+    // Active Probe Scan jika BSSID tidak ditentukan manual
+    Serial.println("[WI-FI] Memindai kanal 2.4 GHz untuk mendeteksi AP MikroTik...");
+    int n = WiFi.scanNetworks(false, true); // true = active probe scan for hidden networks
+    int targetChannel = 0;
+    uint8_t targetBSSID[6];
+    bool found = false;
+
+    for (int i = 0; i < n; i++) {
+      if (WiFi.SSID(i) == WIFI_SSID) {
+        targetChannel = WiFi.channel(i);
+        memcpy(targetBSSID, WiFi.BSSID(i), 6);
+        found = true;
+        Serial.printf("  -> Ditemukan AP '%s' [Kanal %d, BSSID: %s, Sinyal: %d dBm]\n",
+                      WIFI_SSID, targetChannel, WiFi.BSSIDstr(i).c_str(), WiFi.RSSI(i));
+        break;
+      }
+    }
+
+    if (found) {
+      Serial.println("  -> Mengunci koneksi langsung ke Channel & BSSID AP MikroTik...");
+      WiFi.begin(WIFI_SSID, WIFI_PASSWORD, targetChannel, targetBSSID);
+    } else {
+      Serial.println("  -> Mengirim Probe Request langsung ke AP MikroTik...");
+      WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+    }
   }
 
   int retry = 0;
