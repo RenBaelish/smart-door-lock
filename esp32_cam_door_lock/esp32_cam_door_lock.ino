@@ -438,22 +438,23 @@ void connectToWiFiNetwork() {
   // Matikan Wi-Fi sleep agar radio penerima ESP32 selalu berdaya penuh & stabil
   WiFi.setSleep(false);
 
-  // Inisialisasi koneksi dengan SSID & Password
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  // Inisialisasi kredensial SSID & Password.
+  // Parameter connect=false agar ESP32 tidak langsung connecting sebelum konfigurasi selesai.
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD, 0, NULL, false);
 
-  // PENTING: esp_wifi_set_config HARUS dipanggil SETELAH WiFi.begin()!
-  // Karena WiFi.begin() di Arduino secara default me-reset scan_method ke FAST_SCAN
-  // (hanya mendengarkan beacon siaran yang diabaikan oleh Hidden SSID MikroTik).
-  // Dengan ALL_CHANNEL_SCAN, ESP32 aktif mengirim Directed Probe Request ke semua kanal (1-13)
-  // memanggil nama 'Door-Net' sehingga MikroTik wajib merespons balik.
+  // Konfigurasi ALL_CHANNEL_SCAN agar ESP32 aktif mengirim Directed Probe Request
+  // ke semua kanal (1-13) memanggil nama 'Door-Net' sehingga MikroTik wajib merespons balik.
+  // Dilakukan SEBELUM esp_wifi_connect() agar tidak muncul error "sta is connecting, cannot set config".
   wifi_config_t conf;
   if (esp_wifi_get_config(WIFI_IF_STA, &conf) == ESP_OK) {
     conf.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
     conf.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
     conf.sta.bssid_set   = 0; // Bebas MAC: Otomatis deteksi BSSID MikroTik tanpa hardcode!
     esp_wifi_set_config(WIFI_IF_STA, &conf);
-    esp_wifi_connect();
   }
+
+  // Mulai proses koneksi sekarang
+  esp_wifi_connect();
 
   int retry = 0;
   while (WiFi.status() != WL_CONNECTED && retry < 30) { // Coba 15 detik
