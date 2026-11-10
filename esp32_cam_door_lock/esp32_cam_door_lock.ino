@@ -86,7 +86,7 @@ const char* WIFI_PASSWORD = "PasswordDoor";
 const char* SERVER_HOST   = "192.168.10.10";
 const int   SERVER_PORT   = 80;
 
-// Parameter pengujian
+// Parameter pengujian q
 String roomId             = "GSG210";
 bool   bypassSchedule     = true;   // true = abaikan jadwal (wajah terdaftar langsung ACCEPT)
 bool   useFlashOnCapture  = true;   // flash menyala saat capture
@@ -324,8 +324,9 @@ void captureAndVerifyFace() {
   WiFiClient client;
   HTTPClient http;
   http.begin(client, url);
-  http.setTimeout(10000);
+  http.setTimeout(15000); // Timeout 15 detik untuk payload foto 20KB+
   http.addHeader("Content-Type", "multipart/form-data; boundary=" + boundary);
+  http.addHeader("Connection", "close"); // Tutup koneksi setelah respons selesai (cegah 408 timeout)
 
   int httpCode = http.POST(payloadBuf, totalLen);
   free(payloadBuf);
