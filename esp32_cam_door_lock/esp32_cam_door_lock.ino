@@ -76,10 +76,15 @@
 // ============================================================================
 // 1. KONFIGURASI WI-FI & IP BACKEND SERVER
 // ============================================================================
-// Hidden SSID MikroTik: ESP32-CAM akan mendeteksi BSSID & kanal secara 100% OTOMATIS
-// tanpa perlu hardcode MAC Address (BSSID) dan tanpa perlu ganti-ganti kode lagi!
 const char* WIFI_SSID     = "Door-Net";
 const char* WIFI_PASSWORD = "PasswordDoor";
+
+// Konfigurasi BSSID & Kanal MikroTik Virtual-AP3 (Terbukti 100% Cepat & Stabil untuk Hidden SSID)
+// Sesuai proposal: SSID Door-Net disembunyikan (hide-ssid=yes) agar aman.
+// BSSID Virtual-AP3 dari MikroTik: F6:1E:57:E5:59:AB di Kanal 1 (2412 MHz)
+const uint8_t MIKROTIK_BSSID[6] = {0xF6, 0x1E, 0x57, 0xE5, 0x59, 0xAB};
+const int     MIKROTIK_CHANNEL  = 1;
+const bool    USE_DIRECT_BSSID  = true; // Langsung tembak ke BSSID MikroTik
 
 // IP server backend Raspberry Pi
 // Menggunakan Port 80 (HTTP Standar / Nginx Reverse Proxy) sesuai topologi proposal
@@ -428,7 +433,7 @@ void captureAndVerifyFace() {
 }
 
 // ============================================================================
-// 8. WI-FI (MENDUKUNG HIDDEN SSID & VIRTUAL AP MIKROTIK OTOMATIS)
+// 8. WI-FI (MENDUKUNG HIDDEN SSID & VIRTUAL AP MIKROTIK)
 // ============================================================================
 void connectToWiFiNetwork() {
   Serial.printf("\n[WI-FI] Menghubungkan ke SSID '%s' (Mendukung Hidden SSID MikroTik)...\n", WIFI_SSID);
@@ -439,62 +444,29 @@ void connectToWiFiNetwork() {
   // Matikan Wi-Fi sleep agar radio penerima ESP32 selalu berdaya penuh & stabil
   WiFi.setSleep(false);
 
-  // Inisialisasi kredensial SSID & Password.
-  // Parameter connect=false agar ESP32 tidak langsung connecting sebelum konfigurasi selesai.
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD, 0, NULL, false);
-
-  // Konfigurasi ALL_CHANNEL_SCAN agar ESP32 aktif mengirim Directed Probe Request
-  // ke semua kanal (1-13) memanggil nama 'Door-Net' sehingga MikroTik wajib merespons balik.
-  // Dilakukan SEBELUM esp_wifi_connect() agar tidak muncul error "sta is connecting, cannot set config".
-  wifi_config_t conf;
-  if (esp_wifi_get_config(WIFI_IF_STA, &conf) == ESP_OK) {
-    conf.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
-    conf.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
-    conf.sta.bssid_set   = 0; // Bebas MAC: Otomatis deteksi BSSID MikroTik tanpa hardcode!
-    esp_wifi_set_config(WIFI_IF_STA, &conf);
+  if (USE_DIRECT_BSSID) {
+    Serial.printf("  -> Mengunci koneksi langsung ke BSSID MikroTik [%02X:%02X:%02X:%02X:%02X:%02X, Kanal %d] (Hidden SSID Aktif)...\n",
+                  MIKROTIK_BSSID[0], MIKROTIK_BSSID[1], MIKROTIK_BSSID[2],
+                  MIKROTIK_BSSID[3], MIKROTIK_BSSID[4], MIKROTIK_BSSID[5], MIKROTIK_CHANNEL);
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD, MIKROTIK_CHANNEL, MIKROTIK_BSSID);
+  } else {
+    // Inisialisasi kredensial SSID & Password jika tidak menggunakan direct BSSID
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD, 0, NULL, false);
+    wifi_config_t conf;
+    if (esp_wifi_get_config(WIFI_IF_STA, &conf) == ESP_OK) {
+      conf.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
+      conf.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
+      conf.sta.bssid_set   = 0;
+      esp_wifi_set_config(WIFI_IF_STA, &conf);
+    }
+    esp_wifi_connect();
   }
 
-  // Mulai proses koneksi sekarang
-  esp_wifi_connect();
-
   int retry = 0;
-  while (WiFi.status() != WL_CONNECTED && retry < 30) { // Coba 15 detik
+  while (WiFi.status() != WL_CONNECTED && retry < 40) { // Timeout 20 detik
     delay(500);
     Serial.print(".");
     retry++;
-  }
-
-  // Fallback: Jika directed probe awal belum terkunci, pindai kanal & BSSID sinyal secara dinamis
-  if (WiFi.status() != WL_CONNECTED) {
-    Serial.println("\n[WI-FI] Mencoba deteksi kanal & BSSID MikroTik secara dinamis...");
-    int n = WiFi.scanNetworks(false, true); // true = tampilkan jaringan tersembunyi
-    int bestChannel = 0;
-    uint8_t bestBSSID[6];
-    int maxRSSI = -999;
-    bool foundTarget = false;
-
-    for (int i = 0; i < n; i++) {
-      // MikroTik dengan hide-ssid=yes bisa terdeteksi dengan nama 'Door-Net' atau nama kosong ""
-      if (WiFi.SSID(i) == WIFI_SSID || (WiFi.SSID(i).length() == 0 && WiFi.RSSI(i) > maxRSSI)) {
-        bestChannel = WiFi.channel(i);
-        memcpy(bestBSSID, WiFi.BSSID(i), 6);
-        maxRSSI = WiFi.RSSI(i);
-        foundTarget = true;
-      }
-    }
-
-    if (foundTarget) {
-      Serial.printf("  -> Mengunci ke AP terdeteksi [Kanal %d, BSSID: %02X:%02X:%02X:%02X:%02X:%02X, Sinyal: %d dBm]...\n",
-                    bestChannel, bestBSSID[0], bestBSSID[1], bestBSSID[2],
-                    bestBSSID[3], bestBSSID[4], bestBSSID[5], maxRSSI);
-      WiFi.begin(WIFI_SSID, WIFI_PASSWORD, bestChannel, bestBSSID);
-      retry = 0;
-      while (WiFi.status() != WL_CONNECTED && retry < 30) {
-        delay(500);
-        Serial.print(".");
-        retry++;
-      }
-    }
   }
 
   if (WiFi.status() == WL_CONNECTED) {
