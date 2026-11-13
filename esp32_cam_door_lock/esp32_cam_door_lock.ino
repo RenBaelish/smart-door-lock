@@ -98,8 +98,10 @@ bool   useFlashOnCapture  = true;   // flash menyala saat capture
 bool   enableUltrasonic   = true;   // deteksi otomatis sensor
 bool   printLiveSensorLog = true;   // cobalog jarak tiap 1 detik
 
-const float TRIGGER_DISTANCE_CM = 15.0f;  // Memicu hitung mundur jika jarak <= 5.0 cm
-const float CANCEL_DISTANCE_CM  = 20.0f;  // Hitung mundur batal jika objek menjauh > 8.0 cm
+const float MIN_DISTANCE_CM     = 25.0f;  // Jarak minimal (25 cm) - di bawah ini terlalu dekat
+const float MAX_DISTANCE_CM     = 40.0f;  // Jarak maksimal (40 cm) - di atas ini terlalu jauh
+const float CANCEL_MIN_CM       = 20.0f;  // Toleransi batal jika maju terlalu dekat (< 20 cm)
+const float CANCEL_MAX_CM       = 45.0f;  // Toleransi batal jika mundur terlalu jauh (> 45 cm)
 const int   COUNTDOWN_SECONDS   = 2;
 const int   UNLOCK_DURATION_MS  = 5000;
 
@@ -253,15 +255,16 @@ float readUltrasonicDistanceCm() {
 // 6. COUNTDOWN 2 DETIK SEBELUM CAPTURE
 // ============================================================================
 bool runCountdownBeforeCapture() {
-  Serial.printf("\n[SENSOR] Objek <= %.1f cm! Tahan %d detik...\n", TRIGGER_DISTANCE_CM, COUNTDOWN_SECONDS);
+  Serial.printf("\n[SENSOR] Objek di zona ideal (%.0f - %.0f cm)! Tahan %d detik...\n", 
+                MIN_DISTANCE_CM, MAX_DISTANCE_CM, COUNTDOWN_SECONDS);
 
   for (int sec = COUNTDOWN_SECONDS; sec >= 1; sec--) {
     Serial.printf("  -> [%d] jarak: %.1f cm\n", sec, readUltrasonicDistanceCm());
     for (int step = 0; step < 2; step++) {
       delay(480);
       float d = readUltrasonicDistanceCm();
-      if (d > CANCEL_DISTANCE_CM) {
-        Serial.printf("  -> [BATAL] Objek menjauh (%.1f cm). Capture dibatalkan.\n\n", d);
+      if (d < CANCEL_MIN_CM || d > CANCEL_MAX_CM) {
+        Serial.printf("  -> [BATAL] Posisi keluar dari rentang ideal (%.1f cm). Capture dibatalkan.\n\n", d);
         return false;
       }
     }
@@ -429,7 +432,7 @@ void captureAndVerifyFace() {
   }
 
   http.end();
-  Serial.printf("\n[SIAP] Dekatkan objek <= %.1f cm atau ketik 'c'...\n", TRIGGER_DISTANCE_CM);
+  Serial.printf("\n[SIAP] Posisikan wajah pada jarak %.0f - %.0f cm atau ketik 'c'...\n", MIN_DISTANCE_CM, MAX_DISTANCE_CM);
 }
 
 // ============================================================================
@@ -528,8 +531,8 @@ void printHelpMenu() {
   Serial.printf("  Target Server  : http://%s:%d/api/recognize\n", SERVER_HOST, SERVER_PORT);
   Serial.printf("  Ruang          : %s\n", roomId.c_str());
   Serial.printf("  Bypass Jadwal  : %s\n", bypassSchedule ? "ON" : "OFF");
-  Serial.printf("  Sensor         : %s | TRIG=IO%d ECHO=IO%d | trigger <= %.1f cm, tahan %d dtk\n",
-                enableUltrasonic ? "ON" : "OFF", TRIG_PIN, ECHO_PIN, TRIGGER_DISTANCE_CM, COUNTDOWN_SECONDS);
+  Serial.printf("  Sensor         : %s | TRIG=IO%d ECHO=IO%d | rentang %.0f - %.0f cm, tahan %d dtk\n",
+                enableUltrasonic ? "ON" : "OFF", TRIG_PIN, ECHO_PIN, MIN_DISTANCE_CM, MAX_DISTANCE_CM, COUNTDOWN_SECONDS);
   Serial.printf("  LED            : HIJAU=IO%d  MERAH=IO%d\n", LED_GREEN_PIN, LED_RED_PIN);
   Serial.printf("  Buzzer         : IO%d | %s | %s\n", BUZZER_PIN,
                 useActiveBuzzer ? "AKTIF (DC)" : "PASIF (nada)", BUZZER_ACTIVE_LOW ? "active-LOW" : "active-HIGH");
@@ -629,7 +632,7 @@ void setup() {
 
   connectToWiFiNetwork();
   printHelpMenu();
-  Serial.printf("[SIAP] Dekatkan objek <= %.1f cm atau ketik 'c'...\n", TRIGGER_DISTANCE_CM);
+  Serial.printf("[SIAP] Posisikan wajah pada jarak %.0f - %.0f cm atau ketik 'c'...\n", MIN_DISTANCE_CM, MAX_DISTANCE_CM);
 }
 
 // ============================================================================
@@ -721,11 +724,16 @@ void loop() {
 
     if (printLiveSensorLog && (millis() - lastSensorLogMs >= 1000)) {
       lastSensorLogMs = millis();
-      if (distCm >= 999.0f) Serial.println("[SENSOR] Tidak ada pantulan");
-      else                  Serial.printf("[SENSOR] %.1f cm (trigger <= %.1f cm)\n", distCm, TRIGGER_DISTANCE_CM);
+      if (distCm >= 999.0f) {
+        Serial.println("[SENSOR] Tidak ada pantulan");
+      } else if (distCm >= MIN_DISTANCE_CM && distCm <= MAX_DISTANCE_CM) {
+        Serial.printf("[SENSOR] %.1f cm -> [ZONA PAS %.0f-%.0f cm]\n", distCm, MIN_DISTANCE_CM, MAX_DISTANCE_CM);
+      } else {
+        Serial.printf("[SENSOR] %.1f cm (target: %.0f - %.0f cm)\n", distCm, MIN_DISTANCE_CM, MAX_DISTANCE_CM);
+      }
     }
 
-    if (distCm <= TRIGGER_DISTANCE_CM) {
+    if (distCm >= MIN_DISTANCE_CM && distCm <= MAX_DISTANCE_CM) {
       if (runCountdownBeforeCapture()) {
         captureAndVerifyFace();
         delay(2000); // jeda sebelum deteksi berikutnya
