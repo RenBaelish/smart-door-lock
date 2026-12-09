@@ -1,59 +1,4 @@
-/*
- * ============================================================================
- * SMART CLASSROOM DOOR LOCK - ESP32-CAM FIRMWARE (GSG 210 & GSG 211)
- * MODE TANPA LCD: SENSOR ULTRASONIK + BUZZER + LED MERAH & HIJAU
- * ============================================================================
- * ALUR KERJA:
- * 1. Sensor HC-SR04 mendeteksi objek pada jarak <= TRIGGER_DISTANCE_CM (3 cm).
- * 2. Objek harus bertahan selama COUNTDOWN_SECONDS (2 detik).
- * 3. Flash menyala -> kamera memotret -> foto dikirim ke backend FastAPI
- *    (http://SERVER_HOST:SERVER_PORT/api/recognize).
- * 4. Respons backend:
- *    - KONDISI 1 (ACCEPT)          : LED Hijau ON 5 detik + buzzer "tit-tiiit"
- *    - KONDISI 2 (Di Luar Jadwal)  : LED Merah + 2x beep sedang
- *    - KONDISI 3 (Belum Terdaftar) : LED Merah + 3x beep cepat
- *    - KONDISI 4 (>1 Orang)        : LED Merah + 5x alarm
- *    - KONDISI 5 (Tanpa Wajah/Err) : LED Merah + 1x beep panjang
- * ============================================================================
- *
- * PETA PIN ESP32-CAM (AI-THINKER) - HASIL AUDIT BEBAS BENTROK
- * ----------------------------------------------------------------------------
- * Pin yang DIPAKAI INTERNAL (JANGAN disambung apa pun):
- *   IO0  -> XCLK kamera (hanya dijumper ke GND saat UPLOAD, lalu dilepas)
- *   IO16 -> Chip Select PSRAM
- *   IO1/IO3 -> TX/RX Serial (USB-TTL / Serial Monitor)
- *   IO5,18,19,21,22,23,25,26,27,32,34,35,36,39 -> Kamera OV2640
- *   IO33 -> LED merah kecil onboard (di balik board, active LOW)
- *   IO4  -> Lampu FLASH putih onboard
- *
- * Pin BEBAS di header (karena LCD I2C & SD Card tidak dipakai):
- *   IO2, IO12, IO13, IO14, IO15  -> 5 pin = pas untuk 5 komponen di bawah.
- *
- * SAMBUNGAN (semua kaki negatif / GND ke jalur GND breadboard yang
- *            SUDAH dijumper ke pin GND ESP32-CAM):
- *   [Sensor HC-SR04]
- *     VCC  -> 5V
- *     GND  -> GND
- *     TRIG -> IO13
- *     ECHO -> IO15  (WAJIB lewat pembagi tegangan: ECHO--1k--IO15--2k--GND,
- *                    karena ECHO keluar 5V sedangkan pin ESP32 maks 3.3V)
- *   [LED Hijau]  Anoda (+, kaki panjang) -> resistor 220 ohm -> IO2
- *   [LED Merah]  Anoda (+, kaki panjang) -> resistor 220 ohm -> IO12
- *   [Buzzer]     (+) -> IO14,  (-) -> GND
- *                (Lebih aman: modul buzzer 3 kaki VCC->3V3, GND->GND, I/O->IO14,
- *                 atau buzzer lewat transistor NPN. GPIO ESP32 aman ~20 mA.)
- *   GND          -> pakai pin GND di sebelah 5V. JANGAN pakai pin "GND/R".
- *
- * KENAPA PEMBAGIAN PIN SEPERTI INI (strapping pin saat boot):
- *   IO12 wajib LOW saat boot (kalau HIGH flash jadi 1.8V -> bootloop
- *        RTCWDT_RTC_RESET). LED + resistor ke GND justru menahan IO12 tetap
- *        LOW -> AMAN. Dulu ECHO di IO12 bisa memicu bootloop.
- *   IO2  wajib LOW/mengambang saat upload. LED ke GND -> AMAN.
- *   IO15 hanya mengatur tampil/tidaknya log boot ROM. ECHO = LOW saat diam,
- *        akibatnya cuma log "ets Jul 29 2019..." tidak tampil -> AMAN.
- *   IO14 bukan strapping pin -> paling aman untuk buzzer.
- * ============================================================================
- */
+
 
 #include <WiFi.h>
 #include <HTTPClient.h>
@@ -61,53 +6,29 @@
 #include <ArduinoJson.h>
 #include "esp_wifi.h"
 
-// ----------------------------------------------------------------------------
-// [LCD I2C DINONAKTIFKAN SEMENTARA]
-// Fokus pengujian: sensor, LED, buzzer. Jika nanti LCD dipakai lagi, LCD butuh
-// 2 pin (SDA & SCL) sehingga harus berbagi dengan pin di atas (mis. IO14/IO15)
-// dan peta pin perlu disusun ulang.
-// #include <Wire.h>
-// #include <LiquidCrystal_I2C.h>
-// #define I2C_SDA_PIN 15
-// #define I2C_SCL_PIN 14
-// LiquidCrystal_I2C lcd(0x27, 16, 2);
-// ----------------------------------------------------------------------------
-
-// ============================================================================
-// 1. KONFIGURASI WI-FI & IP BACKEND SERVER
-// ============================================================================
 const char* WIFI_SSID     = "Door-Net";
 const char* WIFI_PASSWORD = "PasswordDoor";
 
-// Konfigurasi BSSID & Kanal MikroTik Virtual-AP3 (Terbukti 100% Cepat & Stabil untuk Hidden SSID)
-// Sesuai proposal: SSID Door-Net disembunyikan (hide-ssid=yes) agar aman.
-// BSSID Virtual-AP3 dari MikroTik: F6:1E:57:E5:59:AB di Kanal 1 (2412 MHz)
 const uint8_t MIKROTIK_BSSID[6] = {0xF6, 0x1E, 0x57, 0xE5, 0x59, 0xAB};
 const int     MIKROTIK_CHANNEL  = 1;
-const bool    USE_DIRECT_BSSID  = true; // Langsung tembak ke BSSID MikroTik
+const bool    USE_DIRECT_BSSID  = true;
 
-// IP server backend Raspberry Pi
-// Menggunakan Port 80 (HTTP Standar / Nginx Reverse Proxy) sesuai topologi proposal
 const char* SERVER_HOST   = "192.168.10.10";
 const int   SERVER_PORT   = 80;
 
-// Parameter pengujian q
-String roomId             = "GSG210";
-bool   bypassSchedule     = true;   // true = abaikan jadwal (wajah terdaftar langsung ACCEPT)
-bool   useFlashOnCapture  = true;   // flash menyala saat capture
-bool   enableUltrasonic   = true;   // deteksi otomatis sensor
-bool   printLiveSensorLog = true;   // cobalog jarak tiap 1 detik
+String roomId             = "Perpus1";
+bool   bypassSchedule     = false;
+bool   useFlashOnCapture  = true;
+bool   enableUltrasonic   = true;
+bool   printLiveSensorLog = true;
 
-const float MIN_DISTANCE_CM     = 25.0f;  // Jarak minimal (25 cm) - di bawah ini terlalu dekat
-const float MAX_DISTANCE_CM     = 40.0f;  // Jarak maksimal (40 cm) - di atas ini terlalu jauh
-const float CANCEL_MIN_CM       = 20.0f;  // Toleransi batal jika maju terlalu dekat (< 20 cm)
-const float CANCEL_MAX_CM       = 45.0f;  // Toleransi batal jika mundur terlalu jauh (> 45 cm)
+const float MIN_DISTANCE_CM     = 25.0f;
+const float MAX_DISTANCE_CM     = 40.0f;
+const float CANCEL_MIN_CM       = 20.0f;
+const float CANCEL_MAX_CM       = 45.0f;
 const int   COUNTDOWN_SECONDS   = 2;
 const int   UNLOCK_DURATION_MS  = 5000;
 
-// ============================================================================
-// 2. PIN KAMERA OV2640 (AI-THINKER) - JANGAN DIUBAH
-// ============================================================================
 #define PWDN_GPIO_NUM     32
 #define RESET_GPIO_NUM    -1
 #define XCLK_GPIO_NUM      0
@@ -125,51 +46,53 @@ const int   UNLOCK_DURATION_MS  = 5000;
 #define HREF_GPIO_NUM     23
 #define PCLK_GPIO_NUM     22
 
-// ============================================================================
-// 3. PIN PERANGKAT LUAR (SETIAP PIN HANYA DIPAKAI 1 KOMPONEN)
-// ============================================================================
-#define TRIG_PIN          13  // IO13 -> TRIG HC-SR04
-#define ECHO_PIN          15  // IO15 -> ECHO HC-SR04 (lewat pembagi tegangan)
-#define LED_GREEN_PIN      2  // IO2  -> LED Hijau (+ resistor 220 ohm)
-#define LED_RED_PIN       12  // IO12 -> LED Merah (+ resistor 220 ohm)
-#define BUZZER_PIN        14  // IO14 -> Buzzer (+)
-#define FLASH_LED_PIN      4  // IO4  -> Flash onboard
-#define ONBOARD_RED_LED   33  // IO33 -> LED kecil onboard (active LOW)
+#define TRIG_PIN          13
+#define ECHO_PIN          15
+#define SERVO_PIN          2
+#define LED_RED_PIN       12
+#define BUZZER_PIN        14
+#define FLASH_LED_PIN      4
+#define ONBOARD_RED_LED   33
 
-// Tipe buzzer:
-//   useActiveBuzzer = true  -> buzzer AKTIF (cukup diberi HIGH, bunyi sendiri)
-//   useActiveBuzzer = false -> buzzer PASIF (perlu sinyal nada ~2.5 kHz)
-// Logika modul:
-//   BUZZER_ACTIVE_LOW = false -> bunyi saat pin HIGH (buzzer 2 kaki biasa)
-//   BUZZER_ACTIVE_LOW = true  -> bunyi saat pin LOW  (banyak modul 3 kaki "low level trigger")
-// PENTING: set sesuai buzzer fisik yang dipasang. Jika modul Anda active-LOW
-// tapi di sini false, buzzer akan bunyi terus sejak menyala (tekan 'i' untuk balik).
+#define SERVO_PWM_CHANNEL  3
+#define SERVO_PWM_FREQ     50
+#define SERVO_PWM_RES      14
+
+const int SERVO_LOCKED_ANGLE   = 0;
+const int SERVO_UNLOCKED_ANGLE = 90;
+
 bool useActiveBuzzer = true;
 bool BUZZER_ACTIVE_LOW = false;
 
-// Flash pakai PWM agar arus lebih kecil (mengurangi risiko brownout & foto silau).
-// Kamera memakai LEDC channel 0 / timer 0, jadi flash pakai channel 2 (timer 1).
 #define FLASH_PWM_CHANNEL  2
 #define FLASH_PWM_FREQ     5000
-#define FLASH_PWM_RES      8      // 0-255
-int flashBrightness = 60;         // ~25% kecerahan. Naikkan jika foto terlalu gelap.
+#define FLASH_PWM_RES      8
+int flashBrightness = 60;
 
 void flashOn()  { ledcWrite(FLASH_LED_PIN, flashBrightness); }
 void flashOff() { ledcWrite(FLASH_LED_PIN, 0); }
 
 unsigned long lastSensorLogMs = 0;
 
-// ============================================================================
-// 4. LED & BUZZER
-// ============================================================================
-void setDoorLedState(bool greenOn, bool redOn) {
-  pinMode(LED_GREEN_PIN, OUTPUT);
+void setServoAngle(int angle) {
+
+  int pulseUs = map(angle, 0, 180, 500, 2400);
+  int duty = (int)(pulseUs * 0.8192f);
+  ledcWrite(SERVO_PIN, duty);
+}
+
+void setDoorLedState(bool unlocked, bool redOn) {
   pinMode(LED_RED_PIN, OUTPUT);
   pinMode(ONBOARD_RED_LED, OUTPUT);
 
-  digitalWrite(LED_GREEN_PIN, greenOn ? HIGH : LOW);
   digitalWrite(LED_RED_PIN,   redOn   ? HIGH : LOW);
-  digitalWrite(ONBOARD_RED_LED, redOn ? LOW : HIGH); // onboard red LED (active LOW)
+  digitalWrite(ONBOARD_RED_LED, redOn ? LOW : HIGH);
+
+  if (unlocked) {
+    setServoAngle(SERVO_UNLOCKED_ANGLE);
+  } else {
+    setServoAngle(SERVO_LOCKED_ANGLE);
+  }
 }
 
 inline void buzzerWrite(bool on) {
@@ -183,7 +106,7 @@ void beepBuzzer(int durationMs) {
     delay(durationMs);
     buzzerWrite(false);
   } else {
-    // Buzzer pasif: osilasi ~2500 Hz (200us ON / 200us OFF)
+
     unsigned long start = millis();
     while (millis() - start < (unsigned long)durationMs) {
       buzzerWrite(true);
@@ -195,37 +118,28 @@ void beepBuzzer(int durationMs) {
   }
 }
 
-// KONDISI 1 (ACCEPT): tit - tiiit
 void buzzerCondition1_Success() {
   beepBuzzer(120);
   delay(90);
   beepBuzzer(300);
 }
 
-// KONDISI 2 (out_of_schedule): 2x beep sedang
 void buzzerCondition2_OutOfSchedule() {
   for (int i = 0; i < 2; i++) { beepBuzzer(250); delay(150); }
 }
 
-// KONDISI 3 (unregistered/invalid): 3x beep cepat
 void buzzerCondition3_Unregistered() {
   for (int i = 0; i < 3; i++) { beepBuzzer(150); delay(100); }
 }
 
-// KONDISI 4 (tailgating): 5x alarm
 void buzzerCondition4_Tailgating() {
   for (int i = 0; i < 5; i++) { beepBuzzer(90); delay(70); }
 }
 
-// KONDISI 5 (no_face / error): 1x beep panjang
 void buzzerCondition5_NoFace() {
   beepBuzzer(600);
 }
 
-// ============================================================================
-// 5. SENSOR ULTRASONIK HC-SR04
-// ============================================================================
-// Return jarak dalam cm, atau 999 jika tidak ada pantulan.
 float readSingleUltrasonicOnce() {
   digitalWrite(TRIG_PIN, LOW);
   delayMicroseconds(4);
@@ -233,12 +147,11 @@ float readSingleUltrasonicOnce() {
   delayMicroseconds(10);
   digitalWrite(TRIG_PIN, LOW);
 
-  // Timeout 12 ms (~2 meter). Cukup untuk jarak trigger kecil & membuat loop lebih responsif.
   unsigned long duration = pulseIn(ECHO_PIN, HIGH, 12000UL);
   if (duration == 0) return 999.0f;
 
   float cm = (duration * 0.0343f) / 2.0f;
-  if (cm < 0.4f) return 999.0f; // glitch
+  if (cm < 0.4f) return 999.0f;
   return cm;
 }
 
@@ -251,9 +164,6 @@ float readUltrasonicDistanceCm() {
   return 999.0f;
 }
 
-// ============================================================================
-// 6. COUNTDOWN 2 DETIK SEBELUM CAPTURE
-// ============================================================================
 bool runCountdownBeforeCapture() {
   Serial.printf("\n[SENSOR] Objek di zona ideal (%.0f - %.0f cm)! Tahan %d detik...\n", 
                 MIN_DISTANCE_CM, MAX_DISTANCE_CM, COUNTDOWN_SECONDS);
@@ -273,9 +183,6 @@ bool runCountdownBeforeCapture() {
   return true;
 }
 
-// ============================================================================
-// 7. CAPTURE & KIRIM KE BACKEND
-// ============================================================================
 void captureAndVerifyFace() {
   if (WiFi.status() != WL_CONNECTED) {
     Serial.println("[ERROR] Wi-Fi terputus! Mencoba menghubungkan kembali...");
@@ -292,7 +199,6 @@ void captureAndVerifyFace() {
 
   if (useFlashOnCapture) { flashOn(); delay(150); }
 
-  // Buang 1 frame lama agar foto terbaru & terang
   camera_fb_t* old_fb = esp_camera_fb_get();
   if (old_fb) esp_camera_fb_return(old_fb);
   if (useFlashOnCapture) delay(50);
@@ -332,9 +238,9 @@ void captureAndVerifyFace() {
   WiFiClient client;
   HTTPClient http;
   http.begin(client, url);
-  http.setTimeout(15000); // Timeout 15 detik untuk payload foto 20KB+
+  http.setTimeout(15000);
   http.addHeader("Content-Type", "multipart/form-data; boundary=" + boundary);
-  http.addHeader("Connection", "close"); // Tutup koneksi setelah respons selesai (cegah 408 timeout)
+  http.addHeader("Connection", "close");
 
   int httpCode = http.POST(payloadBuf, totalLen);
   free(payloadBuf);
@@ -381,14 +287,14 @@ void captureAndVerifyFace() {
       Serial.printf("  Alasan          : %s\n", reason.c_str());
 
       if (decision == "ACCEPT" || status == "success") {
-        Serial.println("  Hardware        : [KONDISI 1 - DIIZINKAN] LED HIJAU ON (5 dtk) & Buzzer Sukses");
-        setDoorLedState(true, false); // LED Hijau ON, LED Merah OFF
-        buzzerCondition1_Success();   // Buzzer tit - tiiit!
-        delay(UNLOCK_DURATION_MS);    // Tahan pintu terbuka 5 detik
-        setDoorLedState(false, true); // Kembali standby (LED Merah ON, LED Hijau OFF)
-        Serial.println("[STANDBY] Pintu terkunci kembali (LED Merah ON, Hijau OFF).");
+        Serial.println("  Hardware        : [KONDISI 1 - DIIZINKAN] SERVO BUKA 90° (5 dtk) & Buzzer Sukses");
+        setDoorLedState(true, false);
+        buzzerCondition1_Success();
+        delay(UNLOCK_DURATION_MS);
+        setDoorLedState(false, true);
+        Serial.println("[STANDBY] Pintu terkunci kembali (Servo 0°, LED Merah ON).");
       } else {
-        // KONDISI DITOLAK (DENY): Kedipkan LED Merah bersamaan dengan nada Buzzer!
+
         if (status == "out_of_schedule") {
           Serial.println("  Hardware        : [KONDISI 2 - DI LUAR JADWAL] 2x Beep & LED Merah Kedip");
           for (int i = 0; i < 2; i++) {
@@ -418,7 +324,7 @@ void captureAndVerifyFace() {
           setDoorLedState(false, true);
           buzzerCondition5_NoFace();
         }
-        setDoorLedState(false, true); // Pastikan kembali ke Standby (LED Merah ON diam)
+        setDoorLedState(false, true);
       }
       Serial.println("--------------------------------------------------");
     } else {
@@ -435,16 +341,12 @@ void captureAndVerifyFace() {
   Serial.printf("\n[SIAP] Posisikan wajah pada jarak %.0f - %.0f cm atau ketik 'c'...\n", MIN_DISTANCE_CM, MAX_DISTANCE_CM);
 }
 
-// ============================================================================
-// 8. WI-FI (MENDUKUNG HIDDEN SSID & VIRTUAL AP MIKROTIK)
-// ============================================================================
 void connectToWiFiNetwork() {
   Serial.printf("\n[WI-FI] Menghubungkan ke SSID '%s' (Mendukung Hidden SSID MikroTik)...\n", WIFI_SSID);
   WiFi.mode(WIFI_STA);
   WiFi.disconnect(true);
   delay(100);
 
-  // Matikan Wi-Fi sleep agar radio penerima ESP32 selalu berdaya penuh & stabil
   WiFi.setSleep(false);
 
   if (USE_DIRECT_BSSID) {
@@ -453,7 +355,7 @@ void connectToWiFiNetwork() {
                   MIKROTIK_BSSID[3], MIKROTIK_BSSID[4], MIKROTIK_BSSID[5], MIKROTIK_CHANNEL);
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD, MIKROTIK_CHANNEL, MIKROTIK_BSSID);
   } else {
-    // Inisialisasi kredensial SSID & Password jika tidak menggunakan direct BSSID
+
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD, 0, NULL, false);
     wifi_config_t conf;
     if (esp_wifi_get_config(WIFI_IF_STA, &conf) == ESP_OK) {
@@ -466,7 +368,7 @@ void connectToWiFiNetwork() {
   }
 
   int retry = 0;
-  while (WiFi.status() != WL_CONNECTED && retry < 40) { // Timeout 20 detik
+  while (WiFi.status() != WL_CONNECTED && retry < 40) {
     delay(500);
     Serial.print(".");
     retry++;
@@ -492,14 +394,12 @@ void connectToWiFiNetwork() {
   }
 }
 
-// ============================================================================
-// 9. TES HARDWARE SATU PER SATU
-// ============================================================================
 void testAllHardware() {
   Serial.println("\n[TES HARDWARE] Perhatikan tiap komponen:");
 
-  Serial.printf("  1. LED HIJAU (IO%d) ON 1 detik\n", LED_GREEN_PIN);
-  setDoorLedState(true, false); delay(1000);
+  Serial.printf("  1. SERVO SG90 (IO%d) BUKA 90° (1.5 detik) lalu KUNCI 0°\n", SERVO_PIN);
+  setDoorLedState(true, false); delay(1500);
+  setDoorLedState(false, true); delay(500);
 
   Serial.printf("  2. LED MERAH (IO%d) ON 1 detik\n", LED_RED_PIN);
   setDoorLedState(false, true); delay(1000);
@@ -520,31 +420,30 @@ void testAllHardware() {
   Serial.println("[TES HARDWARE SELESAI]\n");
 }
 
-// ============================================================================
-// 10. MENU SERIAL MONITOR
-// ============================================================================
 void printHelpMenu() {
   String ip = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : String("BELUM TERHUBUNG");
 
-  Serial.println("\n================ MENU SMART DOOR LOCK ESP32-CAM (TANPA LCD) ================");
+  Serial.println("\n================ MENU SMART DOOR LOCK ESP32-CAM (SERVO SG90) ================");
   Serial.printf("  IP ESP32-CAM   : %s\n", ip.c_str());
   Serial.printf("  Target Server  : http://%s:%d/api/recognize\n", SERVER_HOST, SERVER_PORT);
   Serial.printf("  Ruang          : %s\n", roomId.c_str());
   Serial.printf("  Bypass Jadwal  : %s\n", bypassSchedule ? "ON" : "OFF");
   Serial.printf("  Sensor         : %s | TRIG=IO%d ECHO=IO%d | rentang %.0f - %.0f cm, tahan %d dtk\n",
                 enableUltrasonic ? "ON" : "OFF", TRIG_PIN, ECHO_PIN, MIN_DISTANCE_CM, MAX_DISTANCE_CM, COUNTDOWN_SECONDS);
-  Serial.printf("  LED            : HIJAU=IO%d  MERAH=IO%d\n", LED_GREEN_PIN, LED_RED_PIN);
+  Serial.printf("  Servo Door Lock: IO%d | Standby=0° (Kunci), Accept=90° (Buka)\n", SERVO_PIN);
+  Serial.printf("  LED Merah      : IO%d\n", LED_RED_PIN);
   Serial.printf("  Buzzer         : IO%d | %s | %s\n", BUZZER_PIN,
                 useActiveBuzzer ? "AKTIF (DC)" : "PASIF (nada)", BUZZER_ACTIVE_LOW ? "active-LOW" : "active-HIGH");
   Serial.printf("  Flash          : IO%d | %s\n", FLASH_LED_PIN, useFlashOnCapture ? "ON" : "OFF");
   Serial.println("----------------------------------------------------------------------------");
   Serial.println("  c -> Capture manual & kirim ke backend");
-  Serial.println("  h -> Tes semua hardware satu per satu (LED, buzzer, flash, sensor)");
+  Serial.println("  h -> Tes semua hardware satu per satu (Servo, LED, buzzer, flash, sensor)");
   Serial.println("  t -> Tes buzzer 1 detik");
   Serial.println("  z -> Tes pola buzzer kondisi 1-5");
   Serial.println("  m -> Ganti tipe buzzer (AKTIF <-> PASIF)");
   Serial.println("  i -> Balik logika buzzer (active-HIGH <-> active-LOW)");
-  Serial.println("  g -> Tes LED hijau (ACCEPT) 2 detik");
+  Serial.println("  k -> Kunci manual Servo SG90 (0°)");
+  Serial.println("  g -> Buka manual Servo SG90 (90°) 2 detik lalu Kunci (0°)");
   Serial.println("  r -> Tes LED merah 2 detik");
   Serial.println("  d -> Log jarak live ON/OFF");
   Serial.println("  s -> Deteksi otomatis sensor ON/OFF");
@@ -556,14 +455,10 @@ void printHelpMenu() {
   Serial.println("============================================================================\n");
 }
 
-// ============================================================================
-// 11. SETUP
-// ============================================================================
 void setup() {
-  // Set semua output ke kondisi aman SEDINI MUNGKIN (sebelum kamera/Wi-Fi)
+
   pinMode(BUZZER_PIN, OUTPUT);
   buzzerWrite(false);
-  pinMode(LED_GREEN_PIN, OUTPUT);
   pinMode(LED_RED_PIN, OUTPUT);
   pinMode(ONBOARD_RED_LED, OUTPUT);
   pinMode(FLASH_LED_PIN, OUTPUT);
@@ -571,13 +466,16 @@ void setup() {
   pinMode(TRIG_PIN, OUTPUT);
   digitalWrite(TRIG_PIN, LOW);
   pinMode(ECHO_PIN, INPUT);
+
+  if (!ledcAttachChannel(SERVO_PIN, SERVO_PWM_FREQ, SERVO_PWM_RES, SERVO_PWM_CHANNEL)) {
+    Serial.println("[WARN] Inisialisasi PWM Servo gagal!");
+  }
   setDoorLedState(false, true);
 
   Serial.begin(115200);
   delay(300);
-  Serial.println("\n[SISTEM] Smart Door Lock ESP32-CAM (Sensor + Buzzer + 2 LED)");
+  Serial.println("\n[SISTEM] Smart Door Lock ESP32-CAM (Servo SG90 + Sensor + Buzzer + LED Merah)");
 
-  // Kamera OV2640
   camera_config_t config;
   config.ledc_channel = LEDC_CHANNEL_0;
   config.ledc_timer   = LEDC_TIMER_0;
@@ -600,14 +498,14 @@ void setup() {
   config.xclk_freq_hz = 20000000;
   config.pixel_format = PIXFORMAT_JPEG;
   if (psramFound()) {
-    // PSRAM 4MB tersedia: foto lebih besar & tidak memakan RAM internal (Wi-Fi/HTTP)
-    config.frame_size   = FRAMESIZE_VGA;   // 640x480, lebih akurat untuk face recognition
+
+    config.frame_size   = FRAMESIZE_VGA;
     config.jpeg_quality = 10;
     config.fb_count     = 2;
     config.fb_location  = CAMERA_FB_IN_PSRAM;
     config.grab_mode    = CAMERA_GRAB_LATEST;
   } else {
-    config.frame_size   = FRAMESIZE_QVGA;  // 320x240
+    config.frame_size   = FRAMESIZE_QVGA;
     config.jpeg_quality = 12;
     config.fb_count     = 1;
     config.fb_location  = CAMERA_FB_IN_DRAM;
@@ -621,13 +519,11 @@ void setup() {
   Serial.printf("[OK] Kamera siap. PSRAM: %s, resolusi: %s\n",
                 psramFound() ? "ADA" : "TIDAK ADA", psramFound() ? "VGA 640x480" : "QVGA 320x240");
 
-  // Flash PWM di channel 2 (tidak bentrok dengan XCLK kamera di channel 0)
   if (!ledcAttachChannel(FLASH_LED_PIN, FLASH_PWM_FREQ, FLASH_PWM_RES, FLASH_PWM_CHANNEL)) {
     Serial.println("[WARN] PWM flash gagal, flash tidak akan menyala.");
   }
   flashOff();
 
-  // Bunyi 2x singkat = buzzer berfungsi
   beepBuzzer(100); delay(120); beepBuzzer(100);
 
   connectToWiFiNetwork();
@@ -635,9 +531,6 @@ void setup() {
   Serial.printf("[SIAP] Posisikan wajah pada jarak %.0f - %.0f cm atau ketik 'c'...\n", MIN_DISTANCE_CM, MAX_DISTANCE_CM);
 }
 
-// ============================================================================
-// 12. LOOP
-// ============================================================================
 void loop() {
   while (Serial.available() > 0) {
     char ch = Serial.read();
@@ -675,9 +568,14 @@ void loop() {
         buzzerWrite(false);
         Serial.printf("\n[INFO] Logika buzzer: %s\n", BUZZER_ACTIVE_LOW ? "active-LOW" : "active-HIGH");
         break;
+      case 'k': case 'K':
+        Serial.println("\n[MANUAL] Servo SG90 KUNCI (0°)");
+        setDoorLedState(false, true);
+        break;
       case 'g': case 'G':
-        Serial.println("\n[TES] LED HIJAU 2 detik");
+        Serial.println("\n[TES] Servo SG90 BUKA (90°) 2 detik...");
         setDoorLedState(true, false); delay(2000); setDoorLedState(false, true);
+        Serial.println("[TES] Servo kembali KUNCI (0°)");
         break;
       case 'r': case 'R':
         Serial.println("\n[TES] LED MERAH berkedip 2 detik");
@@ -736,7 +634,7 @@ void loop() {
     if (distCm >= MIN_DISTANCE_CM && distCm <= MAX_DISTANCE_CM) {
       if (runCountdownBeforeCapture()) {
         captureAndVerifyFace();
-        delay(2000); // jeda sebelum deteksi berikutnya
+        delay(2000);
       }
     }
   }

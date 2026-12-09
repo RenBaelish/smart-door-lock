@@ -23,18 +23,15 @@ export default function UsersView() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
 
-  // Form states for Admin Dashboard User
   const [name, setName] = useState("");
-  const [nim, setNim] = useState(""); // NIP / NIM / ID Operator
-  const [jabatan, setJabatan] = useState("Super Admin"); // Stored in `kelas`
+  const [nim, setNim] = useState("");
+  const [jabatan, setJabatan] = useState("Super Admin");
   const [prodi, setProdi] = useState("Teknik Multimedia dan Jaringan");
   const [jurusan, setJurusan] = useState("Teknik Informatika dan Komputer");
   const [submitting, setSubmitting] = useState(false);
 
-  // Search filter
   const [search, setSearch] = useState("");
 
-  // Delete state
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -136,7 +133,6 @@ export default function UsersView() {
         }
       />
 
-      {/* Info Banner Explaining Auth / Network Scope */}
       <div className="mb-6 rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white">
@@ -153,7 +149,6 @@ export default function UsersView() {
         </div>
       </div>
 
-      {/* Stats Summary */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 mb-6">
         <div className="card p-4 flex items-center justify-between">
           <div>
@@ -189,7 +184,6 @@ export default function UsersView() {
         </div>
       </div>
 
-      {/* Global Alerts */}
       {notice && (
         <div
           role="alert"
@@ -218,9 +212,7 @@ export default function UsersView() {
         </div>
       )}
 
-      {/* Main Two-Column Layout */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 items-start">
-        {/* Form Card (1 col) */}
         <section className="card lg:col-span-1" aria-labelledby="form-admin-heading">
           <div className="card-header">
             <div>
@@ -326,7 +318,6 @@ export default function UsersView() {
           </form>
         </section>
 
-        {/* Admin Users Table Card (2 cols) */}
         <section className="card lg:col-span-2" aria-labelledby="table-admin-heading">
           <div className="card-header flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>

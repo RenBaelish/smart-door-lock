@@ -89,7 +89,6 @@ const HOSTS: HostItem[] = [
   },
 ];
 
-// Data Pengujian QoS TIPHON dari Proposal Proyek (WLAN MikroTik vs Baseline ESP-NOW Fadhillah 2026)
 const QOS_COMPARISON_DATA = [
   {
     distance: "1 Meter",
@@ -128,9 +127,9 @@ const QOS_COMPARISON_DATA = [
   {
     distance: "10 Meter",
     mikrotikDelay: 154.0,
-    espnowDelay: 2400.0, // Terdegradasi berat / terputus
+    espnowDelay: 2400.0,
     mikrotikLoss: 1.76,
-    espnowLoss: 65.0, // Di atas 5m sinyal ESP-NOW putus
+    espnowLoss: 65.0,
     mikrotikJitter: 4.8,
     espnowJitter: 180.0,
     tiphonDelayCategory: "Bagus (150 - 300 ms)",
@@ -145,7 +144,6 @@ export default function MonitoringView() {
   const [liveThroughput, setLiveThroughput] = useState<number[]>([]);
   const [isMeasuring, setIsMeasuring] = useState(false);
 
-  // Poll live backend health for real-time telemetry stream
   useEffect(() => {
     let active = true;
 
@@ -190,7 +188,6 @@ export default function MonitoringView() {
         description="Hasil evaluasi Quality of Service (QoS TIPHON), segmentasi 3 Virtual AP, serta verifikasi firewall MikroTik berstandar NIST SP 800-41 Rev. 1."
       />
 
-      {/* 4 StatCards matching DashboardView grid & styling */}
       <section aria-label="Metrik utama" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Segmentasi Virtual AP"
@@ -222,7 +219,6 @@ export default function MonitoringView() {
         />
       </section>
 
-      {/* Network Performance Charts Section */}
       <section className="card p-6" aria-labelledby="qos-heading">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-primary-100 pb-4">
           <div>
@@ -239,7 +235,6 @@ export default function MonitoringView() {
             </p>
           </div>
 
-          {/* Toggle View */}
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -268,7 +263,6 @@ export default function MonitoringView() {
 
         {liveMetricTab === "comparison" ? (
           <div className="mt-6 space-y-6">
-            {/* Distance Selector Buttons */}
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold text-graphite mr-2">Pilih Variasi Jarak Uji:</span>
               {QOS_COMPARISON_DATA.map((d) => (
@@ -287,9 +281,7 @@ export default function MonitoringView() {
               ))}
             </div>
 
-            {/* Visual Comparative Charts */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              {/* Delay Comparison Bar Chart */}
               <div className="rounded-lg border border-primary-200 bg-white p-5 shadow-xs">
                 <div className="flex items-center justify-between mb-3">
                   <div>
@@ -345,7 +337,6 @@ export default function MonitoringView() {
                 </div>
               </div>
 
-              {/* Packet Loss Comparison Bar Chart */}
               <div className="rounded-lg border border-primary-200 bg-white p-5 shadow-xs">
                 <div className="flex items-center justify-between mb-3">
                   <div>
@@ -402,7 +393,6 @@ export default function MonitoringView() {
               </div>
             </div>
 
-            {/* Detailed Table Matrix of 4 Distances */}
             <div className="overflow-x-auto rounded-lg border border-primary-200">
               <table className="w-full text-left font-mono text-xs divide-y divide-primary-100">
                 <thead className="bg-primary-50 text-[10px] uppercase text-sage">
@@ -447,7 +437,6 @@ export default function MonitoringView() {
             </div>
           </div>
         ) : (
-          /* Live Telemetry View */
           <div className="mt-6 space-y-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div className="rounded-lg border border-primary-200 bg-white p-4">
@@ -471,7 +460,6 @@ export default function MonitoringView() {
               </div>
             </div>
 
-            {/* SVG Live Latency Waveform */}
             <div className="rounded-lg border border-neutral-900 bg-neutral-950 p-4">
               <div className="flex items-center justify-between text-xs text-neutral-300 mb-2">
                 <span className="font-mono flex items-center gap-2">
@@ -489,12 +477,10 @@ export default function MonitoringView() {
                   </linearGradient>
                 </defs>
 
-                {/* Grid lines */}
                 <line x1="0" y1="30" x2="600" y2="30" stroke="#2f3237" strokeDasharray="3 3" />
                 <line x1="0" y1="60" x2="600" y2="60" stroke="#2f3237" strokeDasharray="3 3" />
                 <line x1="0" y1="90" x2="600" y2="90" stroke="#2f3237" strokeDasharray="3 3" />
 
-                {/* Plot line */}
                 {liveLatency.length > 1 && (
                   <>
                     <polyline
@@ -517,7 +503,6 @@ export default function MonitoringView() {
         )}
       </section>
 
-      {/* Firewall Policy & Access Control Matrix (NIST SP 800-41) */}
       <section className="card p-6" aria-labelledby="firewall-heading">
         <div className="flex items-center justify-between border-b border-primary-100 pb-3 mb-4">
           <div>
@@ -594,7 +579,6 @@ export default function MonitoringView() {
         </div>
       </section>
 
-      {/* Host Inventory Table */}
       <section className="card overflow-hidden" aria-labelledby="inventory-heading">
         <div className="card-header">
           <div>

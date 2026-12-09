@@ -27,7 +27,6 @@ export default function RegisterView() {
   const [captured, setCaptured] = useState<Captured | null>(null);
   const [isUploadedFile, setIsUploadedFile] = useState(false);
 
-  // Selected User state (linking to existing user)
   const [selectedUserId, setSelectedUserId] = useState<number | null>(
     paramUserId ? parseInt(paramUserId, 10) : null
   );
@@ -46,13 +45,11 @@ export default function RegisterView() {
   const [usersError, setUsersError] = useState<string | null>(null);
   const [lecturers, setLecturers] = useState<LecturerInfo[]>([]);
 
-  // Dialog confirmation states
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
   const [isDeletingUser, setIsDeletingUser] = useState(false);
   const [isResetAllOpen, setIsResetAllOpen] = useState(false);
   const [isResettingAll, setIsResettingAll] = useState(false);
 
-  // Release the preview object URL whenever it is replaced or unmounts
   useEffect(() => {
     if (!captured) return;
     return () => URL.revokeObjectURL(captured.url);
@@ -76,7 +73,7 @@ export default function RegisterView() {
       const data = await api.lecturers();
       setLecturers(data);
     } catch {
-      // Fallback
+
     }
   }, []);
 
@@ -85,7 +82,6 @@ export default function RegisterView() {
     loadLecturers();
   }, [loadUsers, loadLecturers]);
 
-  // If paramUserId changed or users loaded, auto-select user
   useEffect(() => {
     if (!users.length) return;
     const targetId = paramUserId ? parseInt(paramUserId, 10) : selectedUserId;
@@ -247,7 +243,6 @@ export default function RegisterView() {
         description="Hubungkan foto biometrik wajah ke data civitas akademika (Mahasiswa / Dosen). Pastikan wajah tegak menghadap kamera dengan pencahayaan terang."
       />
 
-      {/* Global Alerts */}
       {notice && (
         <div
           role="alert"
@@ -269,9 +264,7 @@ export default function RegisterView() {
         </div>
       )}
 
-      {/* Responsive Two-Column Grid: Camera Card (Left) and Data Pengguna Card (Right) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start mb-8">
-        {/* Face Capture Card */}
         <section className="card" aria-labelledby="capture-heading">
           <div className="card-header">
             <div>
@@ -298,7 +291,7 @@ export default function RegisterView() {
               </Webcam>
 
               {captured && (
-                // eslint-disable-next-line @next/next/no-img-element
+
                 <img
                   src={captured.url}
                   alt="Pratinjau foto wajah"
@@ -386,7 +379,6 @@ export default function RegisterView() {
           </div>
         </section>
 
-        {/* User Details Card */}
         <section className="card" aria-labelledby="details-heading">
           <div className="card-header">
             <div>
@@ -406,7 +398,6 @@ export default function RegisterView() {
           </div>
 
           <form className="card-body space-y-4" onSubmit={handleSubmit} noValidate>
-            {/* Role Selection Tabs */}
             <div>
               <label className="label">Kategori Pengguna *</label>
               <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-100 p-1">
@@ -458,7 +449,6 @@ export default function RegisterView() {
               </p>
             </div>
 
-            {/* Dropdown Selector based on selected category */}
             {role === "mahasiswa" ? (
               <div className="space-y-3">
                 <div>
@@ -558,7 +548,6 @@ export default function RegisterView() {
               </div>
             )}
 
-            {/* Photo Capture Status Indicator */}
             <div>
               <span className="label">Status Foto Wajah</span>
               <div
@@ -594,7 +583,6 @@ export default function RegisterView() {
         </section>
       </div>
 
-      {/* Registered Users Table Card */}
       <section className="card" aria-labelledby="users-heading">
         <div className="card-header flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -752,7 +740,6 @@ export default function RegisterView() {
         </div>
       </section>
 
-      {/* Delete User Modal */}
       <ConfirmDialog
         isOpen={Boolean(userToDelete)}
         title="Hapus Pengguna"
@@ -764,7 +751,6 @@ export default function RegisterView() {
         onClose={() => setUserToDelete(null)}
       />
 
-      {/* Reset All Modal */}
       <ConfirmDialog
         isOpen={isResetAllOpen}
         title="Reset Semua Pengguna"

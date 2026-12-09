@@ -135,7 +135,6 @@ export default function NetworkCharts() {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        {/* Chart 1: Latency / Round Trip Time (RTT) */}
         <div className="overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-950 p-5 shadow-xl">
           <div className="flex items-center justify-between border-b border-neutral-800 pb-4">
             <div>
@@ -159,7 +158,6 @@ export default function NetworkCharts() {
             </div>
           </div>
 
-          {/* SVG Sparkline Latency */}
           <div className="mt-4 relative h-32 w-full overflow-hidden rounded-lg bg-neutral-900/60 p-2 border border-neutral-800">
             <svg viewBox="0 0 400 80" className="h-full w-full overflow-visible" preserveAspectRatio="none">
               <defs>
@@ -180,7 +178,6 @@ export default function NetworkCharts() {
             </svg>
           </div>
 
-          {/* Mini Stats Footer */}
           <div className="mt-4 grid grid-cols-4 gap-2 text-center text-xs">
             <div className="rounded-md bg-neutral-900 p-2.5 border border-neutral-800">
               <div className="caps text-[10px] text-sage">Min</div>
@@ -201,7 +198,6 @@ export default function NetworkCharts() {
           </div>
         </div>
 
-        {/* Chart 2: Throughput & Packet Loss */}
         <div className="overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-950 p-5 shadow-xl">
           <div className="flex items-center justify-between border-b border-neutral-800 pb-4">
             <div>
@@ -225,7 +221,6 @@ export default function NetworkCharts() {
             </div>
           </div>
 
-          {/* SVG Sparkline Throughput */}
           <div className="mt-4 relative h-32 w-full overflow-hidden rounded-lg bg-neutral-900/60 p-2 border border-neutral-800">
             <svg viewBox="0 0 400 80" className="h-full w-full overflow-visible" preserveAspectRatio="none">
               <defs>
@@ -246,7 +241,6 @@ export default function NetworkCharts() {
             </svg>
           </div>
 
-          {/* Node Health / Loss Indicator */}
           <div className="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
             <div className="rounded-md bg-neutral-900 p-2.5 border border-neutral-800">
               <div className="caps text-[10px] text-sage">Packet Loss</div>
@@ -264,7 +258,6 @@ export default function NetworkCharts() {
         </div>
       </div>
 
-      {/* Full-width Node Ping Matrix */}
       <div className="overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-950 p-5 shadow-xl">
         <div className="flex items-center justify-between mb-4 border-b border-neutral-800 pb-3">
           <div className="flex items-center gap-2">
@@ -284,7 +277,6 @@ export default function NetworkCharts() {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 text-xs">
-          {/* MikroTik */}
           <div className="rounded-xl border border-neutral-800 bg-neutral-900/70 p-3.5">
             <div className="flex items-center justify-between text-neutral-400 mb-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-secondary-500/15 text-secondary-400">
@@ -301,7 +293,6 @@ export default function NetworkCharts() {
             </div>
           </div>
 
-          {/* ESP32-CAM */}
           <div className="rounded-xl border border-neutral-800 bg-neutral-900/70 p-3.5">
             <div className="flex items-center justify-between text-neutral-400 mb-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-secondary-500/15 text-secondary-400">
@@ -318,7 +309,6 @@ export default function NetworkCharts() {
             </div>
           </div>
 
-          {/* Raspberry Pi */}
           <div className="rounded-xl border border-neutral-800 bg-neutral-900/70 p-3.5">
             <div className="flex items-center justify-between text-neutral-400 mb-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-mint/15 text-mint">
@@ -335,7 +325,6 @@ export default function NetworkCharts() {
             </div>
           </div>
 
-          {/* Admin Localhost */}
           <div className="rounded-xl border border-mint/40 bg-neutral-900/90 p-3.5 ring-1 ring-mint/30">
             <div className="flex items-center justify-between text-neutral-400 mb-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-mint/20 text-mint">
@@ -352,7 +341,6 @@ export default function NetworkCharts() {
             </div>
           </div>
 
-          {/* Solenoid Lock */}
           <div className="rounded-xl border border-neutral-800 bg-neutral-900/70 p-3.5">
             <div className="flex items-center justify-between text-neutral-400 mb-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sage/20 text-sage">

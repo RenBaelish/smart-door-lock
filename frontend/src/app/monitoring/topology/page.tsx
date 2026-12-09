@@ -20,7 +20,6 @@ export default function TopologyPage() {
         <TopologyGraph />
       </div>
 
-      {/* Explanatory cards strictly aligned with Proposal */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <div className="card p-5">
           <div className="caps text-[11px] text-sage mb-1">Topologi Tree &amp; 3 Virtual AP</div>

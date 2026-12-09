@@ -51,7 +51,6 @@ export default function ConfirmDialog({
     rawTone === "warning" || rawTone === "primary" ? rawTone : "danger";
   const isBusy = loading ?? isLoading ?? false;
 
-  // Close on Escape key press
   useEffect(() => {
     if (!isOpen) return;
 

@@ -8,7 +8,6 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 load_dotenv()
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-# Store facelock.db outside backend/ so uvicorn --reload does not restart when SQLite updates
 DEFAULT_DB_PATH = os.path.abspath(os.path.join(BASE_DIR, "..", "facelock.db"))
 
 DATABASE_URL = os.getenv(
@@ -33,10 +32,8 @@ else:
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
-
 class Base(DeclarativeBase):
     """Base class for all ORM models."""
-
 
 def get_db() -> Generator[Session, None, None]:
     """FastAPI dependency that yields a session and always closes it."""
@@ -46,23 +43,18 @@ def get_db() -> Generator[Session, None, None]:
     finally:
         db.close()
 
-
 CAPTURES_DIR = os.path.abspath(os.path.join(BASE_DIR, "captures"))
 os.makedirs(CAPTURES_DIR, exist_ok=True)
 
-
 def init_db() -> None:
     """Ensure database tables, extensions, directories, and seed data exist."""
-    import models  # noqa: F401  (registers the models on Base.metadata)
+    import models
 
     if not IS_SQLITE:
         with engine.begin() as conn:
             conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
     Base.metadata.create_all(bind=engine)
 
-    # Database schema migration for existing SQLite / Postgres tables
-    # Each statement runs in its own transaction so a single failure on PostgreSQL
-    # does not abort the transaction block for subsequent migrations.
     for col, col_type in [
         ("role", "VARCHAR(20) DEFAULT 'mahasiswa'"),
         ("nim", "VARCHAR(30)"),
@@ -93,7 +85,6 @@ def init_db() -> None:
     except Exception:
         pass
 
-    # 2. Update access_logs table columns
     for col, col_type in [
         ("reason", "VARCHAR(255)"),
         ("image_path", "VARCHAR(255)"),
@@ -112,17 +103,13 @@ def init_db() -> None:
         except Exception:
             pass
 
-    # 3. Drop legacy check constraint on access_logs if old one restricts statuses
-    #    (supports statuses: 'success', 'out_of_schedule', 'unregistered', 'no_face', 'tailgating', 'failed')
     if IS_SQLITE:
         try:
             with engine.begin() as conn:
-                # Check if table definition has restrictive check
                 table_sql = conn.execute(
                     text("SELECT sql FROM sqlite_master WHERE type='table' AND name='access_logs'")
                 ).scalar()
                 if table_sql and "access_logs_status_check" in table_sql:
-                    # Migrate to table without status restriction
                     conn.execute(text("CREATE TABLE access_logs_new AS SELECT * FROM access_logs"))
                     conn.execute(text("DROP TABLE access_logs"))
                     conn.execute(text("""
@@ -161,18 +148,14 @@ def init_db() -> None:
         except Exception:
             pass
 
-    # 4. Seed initial TMJ 5C schedule data if class_schedules is empty,
-    #    and ensure only GSG210 & GSG211 rooms exist in class_schedules.
     with SessionLocal() as db:
         from models import ClassSchedule
-        # Remove schedules from rooms outside GSG210 and GSG211
         db.query(ClassSchedule).filter(~ClassSchedule.room.in_(["GSG210", "GSG211"])).delete(synchronize_session=False)
         db.commit()
 
         count = db.query(ClassSchedule).count()
         if count == 0:
             initial_schedules = [
-                # Senin
                 ClassSchedule(
                     kelas="TI 3C",
                     day="Senin",
@@ -217,7 +200,6 @@ def init_db() -> None:
                     room="GSG211",
                     sks=2,
                 ),
-                # Selasa
                 ClassSchedule(
                     kelas="TI 3A",
                     day="Selasa",
@@ -262,7 +244,6 @@ def init_db() -> None:
                     room="GSG211",
                     sks=2,
                 ),
-                # Rabu
                 ClassSchedule(
                     kelas="TMJ 5C",
                     day="Rabu",
@@ -307,7 +288,6 @@ def init_db() -> None:
                     room="GSG211",
                     sks=3,
                 ),
-                # Kamis
                 ClassSchedule(
                     kelas="TMD 3A",
                     day="Kamis",
@@ -341,7 +321,6 @@ def init_db() -> None:
                     room="GSG211",
                     sks=2,
                 ),
-                # Jumat
                 ClassSchedule(
                     kelas="TMD 3B",
                     day="Jumat",
@@ -379,7 +358,6 @@ def init_db() -> None:
             db.add_all(initial_schedules)
             db.commit()
 
-        # 5. Seed initial Admin Dashboard users (team PBL) if no admin exists yet
         from models import User
         admin_count = db.query(User).filter(User.role == "admin").count()
         if admin_count == 0:
@@ -424,7 +402,6 @@ def init_db() -> None:
             db.add_all(initial_admins)
             db.commit()
 
-        # 6. Auto-seed all lecturers from GSG210 & GSG211 schedules into users (role='dosen')
         existing_dosen_names = {
             (u.name or "").strip().lower()
             for u in db.query(User).filter(User.role == "dosen").all()
@@ -463,6 +440,4 @@ def init_db() -> None:
         if new_dosens:
             db.add_all(new_dosens)
             db.commit()
-
-
 

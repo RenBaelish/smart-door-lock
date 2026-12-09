@@ -18,17 +18,14 @@ export default function DosenView() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
 
-  // Form states for adding Dosen
   const [name, setName] = useState("");
-  const [nim, setNim] = useState(""); // NIP / NIDN
-  const [kelas, setKelas] = useState("GSG210, GSG211"); // Kelas / Ruangan diampu
+  const [nim, setNim] = useState("");
+  const [kelas, setKelas] = useState("GSG210, GSG211");
   const [submitting, setSubmitting] = useState(false);
 
-  // Filter & Search
   const [activeTab, setActiveTab] = useState<"all" | "with_face" | "no_face">("all");
   const [search, setSearch] = useState("");
 
-  // Edit / Detail Dialog state
   const [editingDosen, setEditingDosen] = useState<User | null>(null);
   const [editName, setEditName] = useState("");
   const [editNim, setEditNim] = useState("");
@@ -38,14 +35,12 @@ export default function DosenView() {
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
   const [imageCacheBuster, setImageCacheBuster] = useState(0);
 
-  // Inline Webcam capture inside Edit Dialog
   const webcamRef = useRef<WebcamHandle>(null);
   const [cameraOpenInDialog, setCameraOpenInDialog] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
   const [isCapturingFace, setIsCapturingFace] = useState(false);
   const [dialogMessage, setDialogMessage] = useState<Notice>(null);
 
-  // Delete state
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -259,7 +254,6 @@ export default function DosenView() {
         }
       />
 
-      {/* Stats Summary */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 mb-6">
         <div className="card p-4 flex items-center justify-between">
           <div>
@@ -295,7 +289,6 @@ export default function DosenView() {
         </div>
       </div>
 
-      {/* Global Alerts */}
       {notice && (
         <div
           role="alert"
@@ -324,9 +317,7 @@ export default function DosenView() {
         </div>
       )}
 
-      {/* Main Two-Column Layout: LEFT = Daftar Dosen Pengampu (2 cols), RIGHT = Tambah Data Dosen (1 col) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 items-start">
-        {/* Dosen Table Card (LEFT - 2 cols) */}
         <section className="card lg:col-span-2" aria-labelledby="table-dosen-heading">
           <div className="card-header flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -337,7 +328,6 @@ export default function DosenView() {
             </div>
           </div>
 
-          {/* Filter & Search Bar */}
           <div className="border-b border-primary-100 bg-slate-50/50 p-4 space-y-3">
             <div className="flex flex-wrap items-center gap-1.5">
               {[
@@ -483,7 +473,6 @@ export default function DosenView() {
           </div>
         </section>
 
-        {/* Form Card (RIGHT - 1 col) */}
         <section className="card lg:col-span-1" aria-labelledby="form-dosen-heading">
           <div className="card-header">
             <div>
@@ -558,7 +547,6 @@ export default function DosenView() {
         </section>
       </div>
 
-      {/* Modal Dialog: Detail / Edit Dosen & Face Capture Preview/Update/Reset */}
       {editingDosen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in overflow-y-auto"
@@ -604,13 +592,12 @@ export default function DosenView() {
                 </div>
               )}
 
-              {/* Section 1: Current Face Capture Preview & Update/Reset Controls */}
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-4">
                     <div className="relative h-24 w-24 shrink-0 rounded-xl overflow-hidden border border-slate-300 bg-white flex items-center justify-center shadow-xs">
                       {editingDosen.has_face && !imageLoadFailed ? (
-                        // eslint-disable-next-line @next/next/no-img-element
+
                         <img
                           src={`${API_BASE}/api/users/${editingDosen.id}/image?t=${imageCacheBuster}`}
                           alt={`Foto wajah ${editingDosen.name}`}
@@ -678,7 +665,6 @@ export default function DosenView() {
                   </div>
                 </div>
 
-                {/* Live Webcam Capture Box inside Modal */}
                 {cameraOpenInDialog && (
                   <div className="mt-4 pt-4 border-t border-slate-200 space-y-3">
                     <div className="flex items-center justify-between">
@@ -720,7 +706,6 @@ export default function DosenView() {
                 )}
               </div>
 
-              {/* Section 2: Edit Metadata Form (Tanpa Prodi & Jurusan) */}
               <form id="edit-dosen-form" onSubmit={handleSaveEdit} className="space-y-4">
                 <div>
                   <label htmlFor="edit-dosen-name" className="label">

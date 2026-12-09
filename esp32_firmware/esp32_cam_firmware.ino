@@ -2,22 +2,15 @@
 #include <WiFi.h>
 #include "esp_http_server.h"
 
-// ============================================================================
-// 1. KONFIGURASI WI-FI HOTSPOT & BACKEND LAPTOP
-// ============================================================================
 const char* WIFI_SSID     = "RP1";
 const char* WIFI_PASSWORD = "raffi123";
 
-// IP Laptop Anda (Sesuai ipconfig)
 const char* SERVER_HOST   = "192.168.160.162";
 const int   SERVER_PORT   = 8000;
 const char* SERVER_PATH   = "/api/recognize";
 
-// ============================================================================
-// 2. PIN INDIKATOR LED & KAMERA OV2640 (AI-THINKER)
-// ============================================================================
-#define LED_FLASH_PIN     4   // Flash LED putih terang
-#define LED_BUILTIN_PIN   33  // LED merah kecil bawaan (Active LOW)
+#define LED_FLASH_PIN     4
+#define LED_BUILTIN_PIN   33
 
 #define PWDN_GPIO_NUM     32
 #define RESET_GPIO_NUM    -1
@@ -43,9 +36,6 @@ static const char* _STREAM_CONTENT_TYPE = "multipart/x-mixed-replace;boundary=" 
 static const char* _STREAM_BOUNDARY = "\r\n--" PART_BOUNDARY "\r\n";
 static const char* _STREAM_PART = "Content-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n";
 
-// ============================================================================
-// 3. HANDLER STREAMING VIDEO MJPEG (UNTUK BROWSER)
-// ============================================================================
 static esp_err_t stream_handler(httpd_req_t *req) {
   camera_fb_t * fb = NULL;
   esp_err_t res = ESP_OK;
@@ -55,7 +45,7 @@ static esp_err_t stream_handler(httpd_req_t *req) {
   if (res != ESP_OK) return res;
 
   Serial.println("\n[STREAM] Browser laptop terhubung ke Live Stream!");
-  digitalWrite(LED_BUILTIN_PIN, LOW); // LED indikator menyala saat streaming
+  digitalWrite(LED_BUILTIN_PIN, LOW);
 
   while (true) {
     fb = esp_camera_fb_get();
@@ -81,7 +71,6 @@ static esp_err_t stream_handler(httpd_req_t *req) {
   return res;
 }
 
-// Halaman utama browser
 static esp_err_t index_handler(httpd_req_t *req) {
   const char* html = 
     "<!DOCTYPE html><html><head><meta charset='utf-8'>"
@@ -118,14 +107,10 @@ void startCameraServer() {
   }
 }
 
-// ============================================================================
-// 4. PENGIRIMAN FOTO KE BACKEND FASTAPI (TEST RECOGNIZE)
-// ============================================================================
 void sendFrameToBackend() {
   Serial.println("\n--------------------------------------------------");
   Serial.println("[AI TEST] Mengambil foto untuk dikirim ke Backend...");
 
-  // Flash kedip
   digitalWrite(LED_FLASH_PIN, HIGH);
   delay(120);
   digitalWrite(LED_FLASH_PIN, LOW);
@@ -210,9 +195,6 @@ void sendFrameToBackend() {
   Serial.println("--------------------------------------------------\n");
 }
 
-// ============================================================================
-// 5. INISIALISASI KAMERA OV2640
-// ============================================================================
 bool initCamera() {
   camera_config_t config;
   config.ledc_channel = LEDC_CHANNEL_0;
@@ -237,11 +219,11 @@ bool initCamera() {
   config.pixel_format = PIXFORMAT_JPEG;
 
   if (psramFound()) {
-    config.frame_size   = FRAMESIZE_VGA; // 640x480
+    config.frame_size   = FRAMESIZE_VGA;
     config.jpeg_quality = 12;
     config.fb_count     = 2;
   } else {
-    config.frame_size   = FRAMESIZE_QVGA; // 320x240
+    config.frame_size   = FRAMESIZE_QVGA;
     config.jpeg_quality = 14;
     config.fb_count     = 1;
   }
@@ -250,9 +232,6 @@ bool initCamera() {
   return (err == ESP_OK);
 }
 
-// ============================================================================
-// 6. SETUP & LOOP UTAMA
-// ============================================================================
 void setup() {
   Serial.begin(115200);
   delay(1000);
@@ -312,7 +291,7 @@ void setup() {
 }
 
 void loop() {
-  // Cek apakah ada ketikan 'c' atau tombol Enter di Serial Monitor
+
   if (Serial.available()) {
     char c = Serial.read();
     if (c == 'c' || c == 'C' || c == '\n' || c == '\r') {

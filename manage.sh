@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-# ==============================================================================
-# Script Manajemen Layanan Smart Classroom di Raspberry Pi
-# Penggunaan:
-#   ./manage.sh status
-#   ./manage.sh restart
-#   ./manage.sh logs-backend
-#   ./manage.sh logs-frontend
-# ==============================================================================
 
 ACTION=$1
 

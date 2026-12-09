@@ -23,16 +23,12 @@ from sqlalchemy.orm import Session, joinedload
 from database import CAPTURES_DIR, get_db, init_db, IS_SQLITE
 from models import AccessLog, ClassSchedule, User
 
-# --------------------------------------------------------------------------- #
-# Configuration
-# --------------------------------------------------------------------------- #
-
 MATCH_THRESHOLD = float(os.getenv("MATCH_THRESHOLD", "0.6"))
 DUPLICATE_THRESHOLD = float(os.getenv("DUPLICATE_THRESHOLD", "0.45"))
 MAX_IMAGE_WIDTH = int(os.getenv("MAX_IMAGE_WIDTH", "800"))
 MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", str(5 * 1024 * 1024)))
 DETECTION_MODEL = os.getenv("DETECTION_MODEL", "hog")
-UPSAMPLE_TIMES = int(os.getenv("UPSAMPLE_TIMES", "0"))  # Default 0 untuk performa optimal di Raspberry Pi & Laptop
+UPSAMPLE_TIMES = int(os.getenv("UPSAMPLE_TIMES", "0"))
 REGISTER_JITTERS = int(os.getenv("REGISTER_JITTERS", "3"))
 RECOGNIZE_JITTERS = int(os.getenv("RECOGNIZE_JITTERS", "1"))
 CORS_ORIGINS_RAW = os.getenv("CORS_ORIGINS", "*")
@@ -40,7 +36,6 @@ CORS_ORIGINS = ["*"] if CORS_ORIGINS_RAW.strip() == "*" else [
     o.strip() for o in CORS_ORIGINS_RAW.split(",") if o.strip()
 ]
 
-# WIB Timezone (UTC+7)
 WIB = timezone(timedelta(hours=7))
 
 INDONESIAN_DAYS = {
@@ -56,12 +51,7 @@ INDONESIAN_DAYS = {
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("facelock")
 
-FaceLocation = tuple[int, int, int, int]  # (top, right, bottom, left) as returned by dlib
-
-
-# --------------------------------------------------------------------------- #
-# Schemas
-# --------------------------------------------------------------------------- #
+FaceLocation = tuple[int, int, int, int]
 
 class FaceBox(BaseModel):
     top: int
@@ -69,11 +59,9 @@ class FaceBox(BaseModel):
     bottom: int
     left: int
 
-
 class FrameSize(BaseModel):
     width: int
     height: int
-
 
 class RecognizeResponse(BaseModel):
     status: Literal["success", "invalid", "no_face", "tailgating", "out_of_schedule"]
@@ -103,18 +91,40 @@ class RecognizeResponse(BaseModel):
     log_id: Optional[int] = None
     image_url: Optional[str] = None
 
-
-# Mapping IP Statis Perangkat Pintu (Virtual-AP3: Door-Net 192.168.30.0/24) ke Kode Ruangan
 DOOR_DEVICE_MAP: dict[str, str] = {
-    "192.168.30.2": "GSG210",
-    "192.168.30.3": "GSG211",
+    "192.168.30.2": "Perpus 1",
+    "192.168.30.3": "Perpus 2",
 }
 
+ROOM_ALIASES: dict[str, str] = {
+    "GSG210": "Perpus 1",
+    "GSG212": "Perpus 1",
+    "PERPUS1": "Perpus 1",
+    "PERPUS 1": "Perpus 1",
+    "GSG211": "Perpus 2",
+    "PERPUS2": "Perpus 2",
+    "PERPUS 2": "Perpus 2",
+}
+
+def resolve_room_name(raw_room: Optional[str] = None, client_ip: Optional[str] = None) -> str:
+    """Normalize and resolve room name from ESP32-CAM query param, client IP, or fallback."""
+    if raw_room and raw_room.strip():
+        clean = raw_room.strip().upper()
+        if clean in ROOM_ALIASES:
+            return ROOM_ALIASES[clean]
+        compact = clean.replace(" ", "")
+        if compact in ROOM_ALIASES:
+            return ROOM_ALIASES[compact]
+        return raw_room.strip()
+
+    if client_ip and client_ip in DOOR_DEVICE_MAP:
+        return DOOR_DEVICE_MAP[client_ip]
+
+    return "Perpus 1"
 
 class DoorDeviceMapUpdate(BaseModel):
     ip_address: str
-    room: Literal["GSG210", "GSG211"]
-
+    room: str
 
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -130,7 +140,6 @@ class UserOut(BaseModel):
     image_url: Optional[str] = None
     created_at: datetime
 
-
 class UserCreate(BaseModel):
     name: str
     role: str = "mahasiswa"
@@ -138,7 +147,6 @@ class UserCreate(BaseModel):
     kelas: Optional[str] = None
     prodi: Optional[str] = None
     jurusan: Optional[str] = None
-
 
 class UserUpdate(BaseModel):
     name: Optional[str] = None
@@ -149,10 +157,8 @@ class UserUpdate(BaseModel):
     jurusan: Optional[str] = None
     reset_face: Optional[bool] = None
 
-
 class RegisterResponse(UserOut):
     faces_detected: int
-
 
 class AccessLogOut(BaseModel):
     id: int
@@ -169,14 +175,11 @@ class AccessLogOut(BaseModel):
     has_image: bool = False
     image_url: Optional[str] = None
 
-
-
 class LogsResponse(BaseModel):
     total: int
     limit: int
     offset: int
     items: list[AccessLogOut]
-
 
 class StatsResponse(BaseModel):
     total_users: int
@@ -193,7 +196,6 @@ class StatsResponse(BaseModel):
     detection_model: str
     recent_logs: list[AccessLogOut]
 
-
 class ClassScheduleOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -208,7 +210,6 @@ class ClassScheduleOut(BaseModel):
     room: str
     sks: int
 
-
 class ClassScheduleIn(BaseModel):
     kelas: str = "TMJ 5C"
     day: str
@@ -220,11 +221,6 @@ class ClassScheduleIn(BaseModel):
     room: str
     sks: int = 3
 
-
-# --------------------------------------------------------------------------- #
-# Image and Face Helpers
-# --------------------------------------------------------------------------- #
-
 def read_upload(file: UploadFile) -> bytes:
     data = file.file.read()
     if not data:
@@ -232,7 +228,6 @@ def read_upload(file: UploadFile) -> bytes:
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Image exceeds the upload size limit.")
     return data
-
 
 def decode_image(data: bytes) -> np.ndarray:
     """Decode JPEG/PNG bytes into an RGB uint8 array, downscaled if needed."""
@@ -248,7 +243,6 @@ def decode_image(data: bytes) -> np.ndarray:
 
     return np.ascontiguousarray(np.asarray(img, dtype=np.uint8))
 
-
 def save_captured_image(data: bytes) -> str:
     """Save raw image bytes into captures/ folder and return filename."""
     timestamp_str = datetime.now(WIB).strftime("%Y%m%d_%H%M%S")
@@ -259,11 +253,9 @@ def save_captured_image(data: bytes) -> str:
         f.write(data)
     return filename
 
-
 def box_area(location: FaceLocation) -> int:
     top, right, bottom, left = location
     return max(0, bottom - top) * max(0, right - left)
-
 
 def locate_largest_face(image: np.ndarray) -> tuple[Optional[FaceLocation], int]:
     locations: list[FaceLocation] = face_recognition.face_locations(
@@ -280,7 +272,6 @@ def locate_largest_face(image: np.ndarray) -> tuple[Optional[FaceLocation], int]
         )
     return largest, len(locations)
 
-
 def encode_face(image: np.ndarray, location: FaceLocation, jitters: int) -> np.ndarray:
     encodings = face_recognition.face_encodings(
         image, known_face_locations=[location], num_jitters=jitters
@@ -288,7 +279,6 @@ def encode_face(image: np.ndarray, location: FaceLocation, jitters: int) -> np.n
     if not encodings:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Could not extract a face embedding.")
     return encodings[0]
-
 
 def find_nearest_user(db: Session, embedding: np.ndarray) -> tuple[Optional[User], Optional[float]]:
     """Find the nearest registered user by Euclidean (L2) distance."""
@@ -313,7 +303,6 @@ def find_nearest_user(db: Session, embedding: np.ndarray) -> tuple[Optional[User
             return None, None
         return best_user, min_dist
 
-    # PostgreSQL with pgvector
     distance = User.face_embedding.l2_distance(embedding.tolist()).label("distance")
     row = db.execute(
         select(User, distance).where(User.face_embedding.isnot(None)).order_by(distance).limit(1)
@@ -322,17 +311,14 @@ def find_nearest_user(db: Session, embedding: np.ndarray) -> tuple[Optional[User
         return None, None
     return row[0], float(row[1])
 
-
 def confidence_from_distance(distance: Optional[float]) -> Optional[float]:
     """Map L2 distance to a 0..1 score (1 - distance, clipped). Higher is better."""
     if distance is None:
         return None
     return round(max(0.0, min(1.0, 1.0 - distance)), 4)
 
-
 def get_current_wib_datetime() -> datetime:
     return datetime.now(WIB)
-
 
 def check_class_schedule(
     db: Session,
@@ -366,12 +352,10 @@ def check_class_schedule(
     if not active_slot:
         return False, None, f"Tidak ada jadwal kuliah kelas {user_kelas} saat ini ({day_name}, {current_time_str} WIB)."
 
-    # Jika pintu mengirimkan kode ruangan (misal: GSG210 atau GSG211)
-    if room and active_slot.room.strip().upper() != room.strip().upper():
+    if room and resolve_room_name(active_slot.room) != resolve_room_name(room):
         return False, active_slot, f"Jadwal kuliah Anda ({active_slot.subject}) saat ini berada di ruang {active_slot.room}, bukan di ruang {room}."
 
     return True, active_slot, None
-
 
 def find_active_room_or_lecturer_schedule(
     db: Session,
@@ -388,29 +372,29 @@ def find_active_room_or_lecturer_schedule(
         select(ClassSchedule).where(ClassSchedule.day == day_name)
     ).all()
 
-    # 1. Prioritaskan jadwal yang sedang aktif pada jam saat ini di ruangan tersebut
     if room:
+        target_norm = resolve_room_name(room)
         for s in schedules:
-            if s.room.strip().upper() == room.strip().upper() and (s.start_time <= current_time_str <= s.end_time):
+            if resolve_room_name(s.room) == target_norm and (s.start_time <= current_time_str <= s.end_time):
                 return s
 
-    # 2. Cek apakah nama dosen cocok pada jadwal hari ini
     if lecturer_name:
         clean_lec = lecturer_name.lower()
+        target_norm = resolve_room_name(room) if room else None
         for s in schedules:
             if s.lecturer and (clean_lec in s.lecturer.lower() or s.lecturer.lower() in clean_lec):
-                if not room or s.room.strip().upper() == room.strip().upper():
+                if not target_norm or resolve_room_name(s.room) == target_norm:
                     return s
 
-    # 3. Fallback ke jadwal terdekat hari ini di ruangan tersebut
     if room:
+        target_norm = resolve_room_name(room)
         for s in schedules:
+            if resolve_room_name(s.room) == target_norm:
+                return s
             if s.room.strip().upper() == room.strip().upper():
                 return s
 
     return None
-
-
 
 def serialize_log(log: AccessLog) -> AccessLogOut:
     user_name = log.user_name or (log.user.name if log.user else None)
@@ -434,11 +418,6 @@ def serialize_log(log: AccessLog) -> AccessLogOut:
         image_url=f"/api/logs/{log.id}/image" if log.image_path else None,
     )
 
-
-# --------------------------------------------------------------------------- #
-# Application
-# --------------------------------------------------------------------------- #
-
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
@@ -447,7 +426,6 @@ async def lifespan(_: FastAPI):
         MATCH_THRESHOLD, DETECTION_MODEL, MAX_IMAGE_WIDTH,
     )
     yield
-
 
 app = FastAPI(title="Smart Classroom Access Control API", version="2.0.0", lifespan=lifespan)
 
@@ -458,7 +436,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 
 @app.get("/api/health")
 def health(db: Session = Depends(get_db)) -> dict:
@@ -471,11 +448,6 @@ def health(db: Session = Depends(get_db)) -> dict:
         "wib_time": wib_now.strftime("%Y-%m-%d %H:%M:%S WIB"),
         "wib_day": INDONESIAN_DAYS.get(wib_now.weekday(), ""),
     }
-
-
-# --------------------------------------------------------------------------- #
-# User Registration
-# --------------------------------------------------------------------------- #
 
 @app.post("/api/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
 def register_user(
@@ -498,7 +470,6 @@ def register_user(
     clean_prodi = " ".join(prodi.split()) if prodi and prodi.strip() else None
     clean_jurusan = " ".join(jurusan.split()) if jurusan and jurusan.strip() else None
 
-    # Check if existing target user is specified
     target_user: Optional[User] = None
     if user_id:
         target_user = db.get(User, user_id)
@@ -583,14 +554,9 @@ def register_user(
         faces_detected=faces,
     )
 
-
-# --------------------------------------------------------------------------- #
-# Face Recognition & Smart Classroom Access Control
-# --------------------------------------------------------------------------- #
-
 @app.get("/api/doors")
 def get_door_device_map() -> dict:
-    """Return mapping of ESP32-CAM static IP addresses (Door-Net) to room codes (GSG210, GSG211)."""
+    """Return mapping of ESP32-CAM static IP addresses (Door-Net) to room codes (Perpus 1, Perpus 2)."""
     return {
         "doors": [
             {"ip_address": ip, "room": room, "subnet": "192.168.30.0/24 (Virtual-AP3: Door-Net)"}
@@ -599,17 +565,13 @@ def get_door_device_map() -> dict:
         "map": DOOR_DEVICE_MAP,
     }
 
-
 @app.put("/api/doors")
 def update_door_device_map(payload: DoorDeviceMapUpdate) -> dict:
-    """Allow web admin to dynamically bind an ESP32-CAM IP address to GSG210 or GSG211."""
+    """Allow web admin to dynamically bind an ESP32-CAM IP address to a room."""
     clean_ip = payload.ip_address.strip()
-    clean_room = payload.room.strip().upper()
-    if clean_room not in ["GSG210", "GSG211"]:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Ruangan hanya mendukung GSG210 atau GSG211.")
+    clean_room = resolve_room_name(payload.room)
     DOOR_DEVICE_MAP[clean_ip] = clean_room
     return {"status": "updated", "ip_address": clean_ip, "room": clean_room, "map": DOOR_DEVICE_MAP}
-
 
 @app.post("/api/recognize", response_model=RecognizeResponse)
 @app.post("/recognize", response_model=RecognizeResponse)
@@ -617,7 +579,7 @@ def recognize(
     request: Request,
     file: Optional[UploadFile] = File(None),
     image: Optional[UploadFile] = File(None),
-    room: Optional[str] = Query(None, description="Kode Ruangan Door Lock: GSG210 atau GSG211"),
+    room: Optional[str] = Query(None, description="Kode Ruangan Door Lock: Perpus 1, Perpus 2, atau alias GSG210/GSG211/GSG212"),
     bypass_schedule: bool = Query(False, description="Bypass schedule verification for lab testing"),
     is_simulation: bool = Query(False, description="Mode simulasi: evaluasi wajah tanpa menyimpan ke audit log"),
     db: Session = Depends(get_db),
@@ -629,13 +591,8 @@ def recognize(
             "No image file uploaded. Expected multipart field 'file' or 'image'.",
         )
 
-    # Resolusi Ruangan (Statis dari Query Parameter ESP32-CAM ATAU Dinamis dari IP Pengirim Door-Net)
     client_ip = request.client.host if request.client else None
-    resolved_room = (room.strip().upper() if room and room.strip() else None) or (
-        DOOR_DEVICE_MAP.get(client_ip) if client_ip else None
-    ) or "GSG210"
-    if resolved_room not in ["GSG210", "GSG211"]:
-        resolved_room = "GSG210"
+    resolved_room = resolve_room_name(room, client_ip)
 
     wib_dt = get_current_wib_datetime()
     wib_day = INDONESIAN_DAYS.get(wib_dt.weekday(), "")
@@ -643,20 +600,17 @@ def recognize(
 
     raw_bytes = read_upload(target_upload)
     
-    # Simpan gambar jika bukan mode simulasi
     saved_filename = save_captured_image(raw_bytes) if not is_simulation else None
 
     decoded_img = decode_image(raw_bytes)
     frame = FrameSize(width=decoded_img.shape[1], height=decoded_img.shape[0])
 
-    # Deteksi semua wajah di depan kamera
     locations: list[FaceLocation] = face_recognition.face_locations(
         decoded_img, number_of_times_to_upsample=UPSAMPLE_TIMES, model=DETECTION_MODEL
     )
     faces = len(locations)
     all_boxes = [FaceBox(top=t, right=r, bottom=b, left=l) for (t, r, b, l) in locations]
 
-    # KASUS A: Muka tidak terdeteksi (0 orang)
     if faces == 0:
         reason_msg = "Wajah tidak terdeteksi. Silakan berdiri tepat di depan kamera dan ulangi."
         lcd_l1 = f"[{resolved_room}] NO FACE"[:16]
@@ -697,12 +651,10 @@ def recognize(
             image_url=f"/api/logs/{log_id}/image" if log_id else None,
         )
 
-    # Cari bounding box wajah terbesar
     largest = max(locations, key=box_area)
     top, right, bottom, left = largest
     box = FaceBox(top=top, right=right, bottom=bottom, left=left)
 
-    # KASUS B: Terdeteksi > 1 orang (Multi-Person Protection)
     if faces > 1:
         reason_msg = f"Akses ditolak: Terdeteksi {faces} orang di depan kamera (Deteksi Multi-Orang / Harap antre satu per satu)."
         lcd_l1 = "DITOLAK: >1 ORG"[:16]
@@ -745,12 +697,10 @@ def recognize(
             image_url=f"/api/logs/{log_id}/image" if log_id else None,
         )
 
-    # KASUS C & D: Tepat 1 wajah terdeteksi -> Ekstraksi embedding
     embedding = encode_face(decoded_img, largest, RECOGNIZE_JITTERS)
     user, distance = find_nearest_user(db, embedding)
     matched = distance is not None and distance < MATCH_THRESHOLD
 
-    # KASUS C: Muka terdeteksi tetapi BELUM terdaftar
     if not matched or user is None:
         reason_msg = "Akses ditolak: Wajah terdeteksi namun belum terdaftar di sistem Smart Classroom."
         lcd_l1 = "AKSES DITOLAK!"[:16]
@@ -799,7 +749,6 @@ def recognize(
             image_url=f"/api/logs/{log_id}/image" if log_id else None,
         )
 
-    # KASUS D: Wajah terdaftar -> Pengecekan Privilege Berdasarkan Role
     user_role = (user.role or "mahasiswa").lower()
     active_sched: Optional[ClassSchedule] = None
 
@@ -818,22 +767,21 @@ def recognize(
         else:
             reason_msg = f"Akses diberikan ({role_title}): {user.name} di ruang {resolved_room}."
     else:
-        # Role Mahasiswa: Validasi Jadwal Kuliah & Ruangan (GSG210 / GSG211)
         has_schedule, active_sched, sched_reject_reason = check_class_schedule(
             db, user.kelas, room=resolved_room, target_dt=wib_dt
         )
 
         if has_schedule or bypass_schedule:
             if not active_sched and user.kelas:
-                # Jika bypass_schedule aktif, ambil jadwal kelasnya di ruangan ini (jika ada) untuk info LCD/JSON
-                active_sched = db.scalar(
-                    select(ClassSchedule).where(
-                        ClassSchedule.kelas == user.kelas,
-                        ClassSchedule.room == resolved_room,
-                    )
-                ) or db.scalar(
+                all_user_scheds = db.scalars(
                     select(ClassSchedule).where(ClassSchedule.kelas == user.kelas)
-                )
+                ).all()
+                for s in all_user_scheds:
+                    if resolve_room_name(s.room) == resolve_room_name(resolved_room):
+                        active_sched = s
+                        break
+                if not active_sched and all_user_scheds:
+                    active_sched = all_user_scheds[0]
             sched_info = (
                 f" | Matkul: {active_sched.subject} ({active_sched.start_time}-{active_sched.end_time} WIB di {active_sched.room})"
                 if active_sched
@@ -854,12 +802,10 @@ def recognize(
     sched_end = active_sched.end_time if active_sched else "--:--"
     sched_time_range = f"{sched_start}-{sched_end}" if active_sched else "Flexible/Bypass"
 
-    # Format 2 baris LCD I2C 16x2 (masing-masing maksimal 16 karakter) dan Serial Monitor lengkap
     short_name = (user.name or "User").strip()[:16]
     if decision_result == "ACCEPT":
         lcd_l1 = short_name
         if active_sched:
-            # Contoh: "TMJ5C 07:30-13:20" (16-17 char, dipadatkan agar pas di 16x2)
             compact_kelas = sched_kelas.replace(" ", "")[:5]
             lcd_l2 = f"{compact_kelas} {sched_start}-{sched_end}"[:16]
         else:
@@ -925,11 +871,6 @@ def recognize(
         image_url=f"/api/logs/{log_id}/image" if log_id else None,
     )
 
-
-# --------------------------------------------------------------------------- #
-# Access Logs & Photo Proof
-# --------------------------------------------------------------------------- #
-
 @app.get("/api/logs/{log_id}/image")
 def get_log_image(log_id: int, db: Session = Depends(get_db)):
     """Serve the captured photo associated with an access attempt."""
@@ -943,12 +884,14 @@ def get_log_image(log_id: int, db: Session = Depends(get_db)):
 
     return FileResponse(full_path, media_type="image/jpeg")
 
-
 @app.get("/api/rooms")
 def get_rooms(db: Session = Depends(get_db)) -> list[str]:
-    """Return active prototype rooms (strictly GSG210 and GSG211)."""
-    return ["GSG210", "GSG211"]
-
+    """Return active rooms from database and defaults."""
+    db_rooms = db.scalars(select(ClassSchedule.room).distinct()).all()
+    rooms_set = set(r.strip() for r in db_rooms if r and r.strip())
+    for default_r in ["Perpus 1", "Perpus 2"]:
+        rooms_set.add(default_r)
+    return sorted(list(rooms_set))
 
 @app.get("/api/lecturers")
 def get_lecturers(db: Session = Depends(get_db)) -> list[dict]:
@@ -986,7 +929,6 @@ def get_lecturers(db: Session = Depends(get_db)) -> list[dict]:
             "main_class": ", ".join(sorted_classes)[:40],
         })
     return sorted(result, key=lambda x: x["name"])
-
 
 @app.get("/api/logs", response_model=LogsResponse)
 def get_logs(
@@ -1029,17 +971,11 @@ def get_logs(
         items=[serialize_log(l) for l in logs],
     )
 
-
 @app.delete("/api/logs", status_code=status.HTTP_204_NO_CONTENT)
 def clear_logs(db: Session = Depends(get_db)) -> None:
     db.execute(text("DELETE FROM access_logs"))
     db.commit()
     logger.info("Cleared all access logs.")
-
-
-# --------------------------------------------------------------------------- #
-# Class Schedules CRUD (Smart Classroom)
-# --------------------------------------------------------------------------- #
 
 @app.get("/api/schedules", response_model=list[ClassScheduleOut])
 def list_schedules(
@@ -1053,10 +989,8 @@ def list_schedules(
     if day:
         query = query.where(ClassSchedule.day == day)
 
-    # Order by day and start_time
     schedules = db.scalars(query.order_by(ClassSchedule.id.asc())).all()
     return [ClassScheduleOut.model_validate(s) for s in schedules]
-
 
 @app.get("/api/schedules/current")
 def get_current_schedule(
@@ -1078,7 +1012,6 @@ def get_current_schedule(
         "active_schedule": ClassScheduleOut.model_validate(active_item) if active_item else None,
     }
 
-
 @app.post("/api/schedules", response_model=ClassScheduleOut, status_code=status.HTTP_201_CREATED)
 def create_schedule(
     payload: ClassScheduleIn,
@@ -1099,7 +1032,6 @@ def create_schedule(
     db.commit()
     db.refresh(schedule)
     return ClassScheduleOut.model_validate(schedule)
-
 
 @app.put("/api/schedules/{schedule_id}", response_model=ClassScheduleOut)
 def update_schedule(
@@ -1125,7 +1057,6 @@ def update_schedule(
     db.refresh(schedule)
     return ClassScheduleOut.model_validate(schedule)
 
-
 @app.delete("/api/schedules/{schedule_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_schedule(schedule_id: int, db: Session = Depends(get_db)) -> None:
     schedule = db.get(ClassSchedule, schedule_id)
@@ -1133,11 +1064,6 @@ def delete_schedule(schedule_id: int, db: Session = Depends(get_db)) -> None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Jadwal kuliah tidak ditemukan.")
     db.delete(schedule)
     db.commit()
-
-
-# --------------------------------------------------------------------------- #
-# User Management
-# --------------------------------------------------------------------------- #
 
 def serialize_user(u: User) -> UserOut:
     has_face = u.face_embedding is not None
@@ -1153,7 +1079,6 @@ def serialize_user(u: User) -> UserOut:
         image_url=f"/api/users/{u.id}/image" if (has_face or u.image_path) else None,
         created_at=u.created_at,
     )
-
 
 def ensure_schedule_lecturers_seeded(db: Session) -> None:
     """Pastikan seluruh dosen dari jadwal GSG 210 & 211 terdaftar di tabel users (role='dosen')."""
@@ -1196,7 +1121,6 @@ def ensure_schedule_lecturers_seeded(db: Session) -> None:
         db.add_all(new_dosens)
         db.commit()
 
-
 @app.get("/api/users", response_model=list[UserOut])
 def list_users(
     role: Optional[str] = Query(None),
@@ -1227,7 +1151,6 @@ def list_users(
     users = db.scalars(stmt).all()
     return [serialize_user(u) for u in users]
 
-
 @app.get("/api/users/{user_id}/image")
 def get_user_face_image(user_id: int, db: Session = Depends(get_db)):
     """Serve the registered face photo for a user (or fallback to their latest access log photo)."""
@@ -1255,7 +1178,6 @@ def get_user_face_image(user_id: int, db: Session = Depends(get_db)):
 
     return FileResponse(full_path, media_type="image/jpeg")
 
-
 @app.delete("/api/users/{user_id}/face", response_model=UserOut)
 def reset_user_face(user_id: int, db: Session = Depends(get_db)) -> UserOut:
     """Reset / hapus rekaman embedding wajah dan foto wajah pengguna agar bisa direkam ulang."""
@@ -1269,7 +1191,6 @@ def reset_user_face(user_id: int, db: Session = Depends(get_db)) -> UserOut:
     db.refresh(user)
     logger.info("Reset face embedding for user id=%d name=%r.", user.id, user.name)
     return serialize_user(user)
-
 
 @app.post("/api/users", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def create_academic_user(payload: UserCreate, db: Session = Depends(get_db)) -> UserOut:
@@ -1286,7 +1207,6 @@ def create_academic_user(payload: UserCreate, db: Session = Depends(get_db)) -> 
     clean_prodi = " ".join(payload.prodi.split()) if payload.prodi and payload.prodi.strip() else None
     clean_jurusan = " ".join(payload.jurusan.split()) if payload.jurusan and payload.jurusan.strip() else None
 
-    # Check for duplicate NIM/NIP if provided
     if clean_nim:
         existing = db.scalar(select(User).where(User.nim == clean_nim))
         if existing:
@@ -1310,7 +1230,6 @@ def create_academic_user(payload: UserCreate, db: Session = Depends(get_db)) -> 
     logger.info("Created user record without face id=%d name=%r role=%r nim=%r.", user.id, user.name, user.role, user.nim)
 
     return serialize_user(user)
-
 
 @app.put("/api/users/{user_id}", response_model=UserOut)
 def update_user(user_id: int, payload: UserUpdate, db: Session = Depends(get_db)) -> UserOut:
@@ -1352,7 +1271,6 @@ def update_user(user_id: int, payload: UserUpdate, db: Session = Depends(get_db)
 
     return serialize_user(user)
 
-
 @app.delete("/api/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_user(user_id: int, db: Session = Depends(get_db)) -> None:
     user = db.get(User, user_id)
@@ -1362,17 +1280,11 @@ def delete_user(user_id: int, db: Session = Depends(get_db)) -> None:
     db.commit()
     logger.info("Deleted user id=%d.", user_id)
 
-
 @app.delete("/api/users", status_code=status.HTTP_204_NO_CONTENT)
 def delete_all_users(db: Session = Depends(get_db)) -> None:
     db.execute(text("DELETE FROM users"))
     db.commit()
     logger.info("Deleted all registered users.")
-
-
-# --------------------------------------------------------------------------- #
-# Stats & Metrics
-# --------------------------------------------------------------------------- #
 
 @app.get("/api/stats", response_model=StatsResponse)
 def get_stats(db: Session = Depends(get_db)) -> StatsResponse:
@@ -1414,7 +1326,6 @@ def get_stats(db: Session = Depends(get_db)) -> StatsResponse:
         detection_model=DETECTION_MODEL,
         recent_logs=[serialize_log(l) for l in recent],
     )
-
 
 if __name__ == "__main__":
     import uvicorn

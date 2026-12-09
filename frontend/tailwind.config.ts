@@ -1,10 +1,5 @@
 import type { Config } from "tailwindcss";
 
-/**
- * FaceLock design tokens.
- * Palette, radius, spacing and shadow values mirror the :root tokens supplied
- * for the dashboard (primary / secondary / accent / neutral scales).
- */
 const primary = {
   50: "#f7f7f8",
   100: "#eeeff1",
@@ -25,8 +20,7 @@ const config: Config = {
     extend: {
       colors: {
         primary,
-        // Remap Tailwind's bluish "slate" onto the neutral primary greys so that
-        // every existing slate-* utility follows the new palette (no navy tones).
+
         slate: primary,
         secondary: {
           50: "#fffaea",
@@ -67,7 +61,7 @@ const config: Config = {
           900: "#333333",
           950: "#212121",
         },
-        // Brand extras
+
         cream: "#fffaea",
         sage: "#78908c",
         graphite: "#5b5b5b",

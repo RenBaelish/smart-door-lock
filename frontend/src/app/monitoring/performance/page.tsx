@@ -20,7 +20,6 @@ export default function PerformancePage() {
         <NetworkCharts />
       </div>
 
-      {/* QoS Standard breakdown */}
       <div className="card p-6">
         <h3 className="font-display text-base font-semibold text-neutral-950 mb-3">
           Standar Kualitas Layanan (QoS) TIPHON

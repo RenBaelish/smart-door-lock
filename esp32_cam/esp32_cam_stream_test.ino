@@ -1,45 +1,12 @@
-/**
- * esp32_cam_stream_test.ino
- * =========================
- * Firmware Khusus Uji Coba Kamera ESP32-CAM (MJPEG Video Streaming Server).
- *
- * FITUR:
- * - Menghubungkan ESP32-CAM ke Hotspot WiFi ("IQBAL" / "nextnextnext").
- * - Menampilkan IP Address di Serial Monitor Arduino (115200 baud).
- * - Menjalankan MJPEG Video Streamer berkecepatan tinggi & lancar (low latency).
- * - Menyediakan Header CORS (Access-Control-Allow-Origin: *) agar dapat
- *   ditampilkan langsung di Web Dashboard (Next.js) & diambil gambarnya (capture).
- *
- * ENDPOINT:
- * - http://<IP_ESP32>/stream   -> Live Video Stream MJPEG
- * - http://<IP_ESP32>/capture  -> Ambil 1 foto snapshot JPEG
- *
- * CARA UPLOAD KE ESP32-CAM:
- * 1. Hubungkan pin GPIO 0 ke GND sebelum menyalakan ESP32 (Bootloader Mode).
- * 2. Di Arduino IDE:
- *    - Board: "AI Thinker ESP32-CAM"
- *    - CPU Frequency: "240MHz (WiFi/BT)"
- *    - Flash Frequency: "80MHz"
- *    - Flash Mode: "QIO"
- *    - Partition Scheme: "Huge APP (3MB No OTA/1MB SPIFFS)"
- * 3. Klik Upload.
- * 4. Lepaskan jumper GPIO 0 dari GND, lalu tekan tombol RESET di ESP32-CAM.
- * 5. Buka Serial Monitor pada baud rate 115200 untuk melihat IP Address-nya!
- */
+
 
 #include "esp_camera.h"
 #include <WiFi.h>
 #include "esp_http_server.h"
 
-// ============================================================
-//  1. KONFIGURASI WIFI HOTSPOT
-// ============================================================
 const char* ssid     = "IQBAL";
 const char* password = "nextnextnext";
 
-// ============================================================
-//  2. PIN KAMERA — AI-THINKER ESP32-CAM
-// ============================================================
 #define PWDN_GPIO_NUM     32
 #define RESET_GPIO_NUM    -1
 #define XCLK_GPIO_NUM      0
@@ -58,12 +25,8 @@ const char* password = "nextnextnext";
 #define HREF_GPIO_NUM     23
 #define PCLK_GPIO_NUM     22
 
-// Flash LED pin
 #define FLASH_LED_PIN      4
 
-// ============================================================
-//  3. PART STREAMING CONSTANTS
-// ============================================================
 #define PART_BOUNDARY "123456789000000000000987654321"
 static const char* _STREAM_CONTENT_TYPE = "multipart/x-mixed-replace;boundary=" PART_BOUNDARY;
 static const char* _STREAM_BOUNDARY = "\r\n--" PART_BOUNDARY "\r\n";
@@ -71,7 +34,6 @@ static const char* _STREAM_PART = "Content-Type: image/jpeg\r\nContent-Length: %
 
 httpd_handle_t stream_httpd = NULL;
 
-// Handler: Live Stream MJPEG
 static esp_err_t stream_handler(httpd_req_t *req) {
   camera_fb_t * fb = NULL;
   esp_err_t res = ESP_OK;
@@ -82,7 +44,6 @@ static esp_err_t stream_handler(httpd_req_t *req) {
   res = httpd_resp_set_type(req, _STREAM_CONTENT_TYPE);
   if (res != ESP_OK) return res;
 
-  // Header CORS agar bisa diakses oleh Browser Next.js tanpa blokir
   httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
 
   while (true) {
@@ -116,7 +77,6 @@ static esp_err_t stream_handler(httpd_req_t *req) {
   return res;
 }
 
-// Handler: Single Snapshot Capture
 static esp_err_t capture_handler(httpd_req_t *req) {
   camera_fb_t * fb = NULL;
   esp_err_t res = ESP_OK;
@@ -137,7 +97,6 @@ static esp_err_t capture_handler(httpd_req_t *req) {
   return res;
 }
 
-// Handler: Status Home
 static esp_err_t index_handler(httpd_req_t *req) {
   const char* html = 
     "<!DOCTYPE html><html><head><title>ESP32-CAM Stream</title>"
@@ -196,7 +155,6 @@ void setup() {
   Serial.println("   ESP32-CAM Live Streaming Server (Testing)");
   Serial.println("==================================================");
 
-  // Konfigurasi Kamera
   camera_config_t config;
   config.ledc_channel = LEDC_CHANNEL_0;
   config.ledc_timer = LEDC_TIMER_0;
@@ -219,19 +177,17 @@ void setup() {
   config.xclk_freq_hz = 20000000;
   config.pixel_format = PIXFORMAT_JPEG;
 
-  // Resolusi optimal untuk streaming lancar (tidak lag / patah-patah)
   if (psramFound()) {
-    config.frame_size = FRAMESIZE_VGA;  // 640x480
-    config.jpeg_quality = 12;           // 10-63 (semakin kecil semakin bagus)
+    config.frame_size = FRAMESIZE_VGA;
+    config.jpeg_quality = 12;
     config.fb_count = 2;
     config.grab_mode = CAMERA_GRAB_LATEST;
   } else {
-    config.frame_size = FRAMESIZE_CIF;  // 400x296
+    config.frame_size = FRAMESIZE_CIF;
     config.jpeg_quality = 14;
     config.fb_count = 1;
   }
 
-  // Inisialisasi Kamera
   esp_err_t err = esp_camera_init(&config);
   if (err != ESP_OK) {
     Serial.printf("[ERROR] Inisialisasi kamera gagal: 0x%x\n", err);
@@ -239,10 +195,9 @@ void setup() {
   }
   Serial.println("[INFO] Kamera OV2640 berhasil diinisialisasi.");
 
-  // Koneksi WiFi ke Hotspot
   Serial.printf("[INFO] Menghubungkan ke Hotspot WiFi '%s'...\n", ssid);
   WiFi.begin(ssid, password);
-  WiFi.setSleep(false); // Matikan WiFi sleep agar stream stabil tanpa delay
+  WiFi.setSleep(false);
 
   int attempts = 0;
   while (WiFi.status() != WL_CONNECTED && attempts < 30) {
@@ -261,7 +216,6 @@ void setup() {
     Serial.printf("Snapshot Foto     : http://%s/capture\n", WiFi.localIP().toString().c_str());
     Serial.println("==================================================");
 
-    // Mulai Server Streaming
     startCameraServer();
   } else {
     Serial.println("\n[ERROR] Gagal terhubung ke WiFi Hotspot. Periksa SSID dan Password!");
@@ -269,6 +223,6 @@ void setup() {
 }
 
 void loop() {
-  // Semua proses streaming ditangani oleh background HTTP daemon FreeRTOS
+
   delay(10000);
 }

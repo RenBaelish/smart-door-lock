@@ -21,8 +21,6 @@ const QUICK_ACTIONS: { href: string; icon: IconName; title: string; text: string
   { href: "/schedule", icon: "calendar", title: "Jadwal Perkuliahan", text: "Jadwal ruang GSG 210 & GSG 211" },
 ];
 
-
-/** Donut chart of granted vs denied attempts. */
 function RatioDonut({ granted, denied }: { granted: number; denied: number }) {
   const total = granted + denied;
   const r = 52;
@@ -185,7 +183,6 @@ export default function DashboardView() {
             onViewPhoto={(log) => setSelectedPhotoLog(log)}
           />
         </section>
-
 
         <div className="space-y-6">
           <section className="card" aria-labelledby="ratio-heading">

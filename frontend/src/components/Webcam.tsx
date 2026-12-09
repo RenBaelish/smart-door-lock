@@ -17,19 +17,15 @@ export interface CapturedFrame {
 }
 
 export interface WebcamHandle {
-  /** Grab the current frame as JPEG, downscaled so its width is at most maxWidth. */
   capture: (maxWidth?: number, quality?: number) => Promise<CapturedFrame | null>;
 }
 
 interface WebcamProps {
-  /** When true the camera stream is opened; when false it is fully released. */
   active: boolean;
-  /** Mirror the preview like a selfie view. Captured frames are never mirrored. */
   mirrored?: boolean;
   onReadyChange?: (ready: boolean) => void;
   onError?: (message: string) => void;
   inactiveLabel?: string;
-  /** Overlay content, rendered absolutely on top of the live video. */
   children?: ReactNode;
 }
 
@@ -68,7 +64,6 @@ const Webcam = forwardRef<WebcamHandle, WebcamProps>(function Webcam(
     callbacks.current.onReadyChange?.(ready);
   }, [ready]);
 
-  // Handle device camera stream (laptop / smartphone)
   useEffect(() => {
     if (!active) return;
 
@@ -113,7 +108,6 @@ const Webcam = forwardRef<WebcamHandle, WebcamProps>(function Webcam(
     };
   }, [active]);
 
-  // Expose capture method
   useImperativeHandle(
     ref,
     () => ({
@@ -149,7 +143,6 @@ const Webcam = forwardRef<WebcamHandle, WebcamProps>(function Webcam(
 
   return (
     <div className="w-full space-y-3">
-      {/* Video Viewport */}
       <div className="relative w-full overflow-hidden rounded-lg bg-slate-950 aspect-[4/3] max-h-[460px] flex items-center justify-center">
         <video
           ref={videoRef}

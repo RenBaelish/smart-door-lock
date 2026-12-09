@@ -175,7 +175,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       if (typeof body?.detail === "string") message = body.detail;
       else if (Array.isArray(body?.detail) && body.detail[0]?.msg) message = body.detail[0].msg;
     } catch {
-      // Non-JSON error body; keep the generic message.
+
     }
     throw new ApiError(message, res.status);
   }
@@ -202,7 +202,7 @@ export const api = {
 
   doors: () => request<DoorDeviceMap>("/api/doors"),
 
-  updateDoor: (ip_address: string, room: "GSG210" | "GSG211") =>
+  updateDoor: (ip_address: string, room: string) =>
     request<{ status: string; ip_address: string; room: string; map: Record<string, string> }>("/api/doors", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },

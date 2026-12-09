@@ -28,16 +28,13 @@ export default function PhotoModal({ log, onClose }: PhotoModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
-      {/* Backdrop */}
       <div
         className="fixed inset-0 bg-neutral-950/70 backdrop-blur-sm transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />
 
-      {/* Modal Dialog */}
       <div className="relative z-10 w-full max-w-xl overflow-hidden rounded-xl bg-white shadow-2xl ring-1 ring-neutral-900/10 transition-all">
-        {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-5 py-3.5">
           <div className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-secondary-100 text-secondary-800">
@@ -60,27 +57,22 @@ export default function PhotoModal({ log, onClose }: PhotoModalProps) {
           </button>
         </div>
 
-        {/* Content Body */}
         <div className="p-5">
-          {/* Photo Preview Container */}
           <div className="group relative mb-5 flex aspect-4/3 w-full items-center justify-center overflow-hidden rounded-lg bg-neutral-950 ring-1 ring-slate-200">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={imageUrl}
               alt={`Capture log #${log.id}`}
               className="h-full w-full object-contain"
               onError={(e) => {
-                // Fallback placeholder if image not found on disk
+
                 (e.target as HTMLElement).style.display = "none";
               }}
             />
-            {/* Overlay Timestamp watermark */}
             <div className="absolute bottom-2 left-2 rounded bg-black/65 px-2 py-1 font-mono text-[11px] text-white backdrop-blur-xs">
               {formatDateTime(log.timestamp)}
             </div>
           </div>
 
-          {/* Details Grid */}
           <div className="space-y-3 rounded-lg border border-slate-100 bg-slate-50/60 p-4">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
               <div>
@@ -142,7 +134,6 @@ export default function PhotoModal({ log, onClose }: PhotoModalProps) {
           </div>
         </div>
 
-        {/* Footer */}
         <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50 px-5 py-3">
           <a
             href={imageUrl}

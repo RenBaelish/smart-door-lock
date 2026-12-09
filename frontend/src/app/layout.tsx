@@ -6,10 +6,8 @@ import Sidebar from "@/components/Sidebar";
 import Topbar from "@/components/Topbar";
 import "./globals.css";
 
-// Body text. "seasonSans" is not bundled in the project, so Inter is used as its fallback.
 const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 
-// Headings: Avantt 400 / 500 / 600
 const avantt = localFont({
   variable: "--font-avantt",
   display: "swap",
@@ -20,7 +18,6 @@ const avantt = localFont({
   ],
 });
 
-// All-caps labels: Foundry Gridnik 500
 const gridnik = localFont({
   variable: "--font-gridnik",
   display: "swap",

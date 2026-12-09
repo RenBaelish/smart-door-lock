@@ -24,12 +24,10 @@ export default function ScheduleView() {
   const [notice, setNotice] = useState<string | null>(null);
   const [currentInfo, setCurrentInfo] = useState<CurrentScheduleResponse | null>(null);
 
-  // Modal form states
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSchedule, setEditingSchedule] = useState<ClassSchedule | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // Form inputs
   const [formData, setFormData] = useState<ClassScheduleIn>({
     kelas: "TMJ 5C",
     day: "Rabu",
@@ -42,7 +40,6 @@ export default function ScheduleView() {
     sks: 3,
   });
 
-  // Delete dialog states
   const [deleteTarget, setDeleteTarget] = useState<ClassSchedule | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -160,9 +157,7 @@ export default function ScheduleView() {
       {error && <div className="alert alert-error mb-6">{error}</div>}
       {notice && <div className="alert alert-success mb-6">{notice}</div>}
 
-      {/* Filter Bar: Day Tabs, Room Dropdown & Search Input */}
       <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between border-b border-slate-200 pb-3">
-        {/* Day Filter Tabs */}
         <div className="flex flex-wrap items-center gap-1.5">
           {DAYS.map((day) => {
             const active = selectedDay === day;
@@ -183,7 +178,6 @@ export default function ScheduleView() {
           })}
         </div>
 
-        {/* Room & Search Inputs */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1 text-xs">
             <span className="text-slate-500">Ruangan:</span>
@@ -215,7 +209,6 @@ export default function ScheduleView() {
         </div>
       </div>
 
-      {/* Schedule Table / Cards Card */}
       <section className="card overflow-hidden" aria-labelledby="schedule-heading">
         <div className="card-header flex items-center justify-between">
           <div>
@@ -340,7 +333,6 @@ export default function ScheduleView() {
         </div>
       </section>
 
-      {/* Modal Add / Edit Schedule */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
@@ -371,13 +363,15 @@ export default function ScheduleView() {
                 <div>
                   <label className="label">Ruangan (Door Lock) *</label>
                   <select
-                    className="input font-mono font-bold uppercase"
+                    className="input font-mono font-bold"
                     value={formData.room}
                     onChange={(e) => setFormData({ ...formData, room: e.target.value })}
                     required
                   >
-                    <option value="GSG210">GSG 210 (Pintu 1 - 192.168.30.2)</option>
-                    <option value="GSG211">GSG 211 (Pintu 2 - 192.168.30.3)</option>
+                    <option value="Perpus 1">Perpus 1 (Pintu 1 - 192.168.30.2 / Alias GSG 210, GSG 212)</option>
+                    <option value="Perpus 2">Perpus 2 (Pintu 2 - 192.168.30.3 / Alias GSG 211)</option>
+                    <option value="GSG210">GSG 210 (Pintu 1)</option>
+                    <option value="GSG211">GSG 211 (Pintu 2)</option>
                   </select>
                 </div>
               </div>
@@ -489,7 +483,6 @@ export default function ScheduleView() {
         </div>
       )}
 
-      {/* Delete Confirmation Dialog */}
       <ConfirmDialog
         isOpen={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}

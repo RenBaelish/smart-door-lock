@@ -1,12 +1,7 @@
 #!/usr/bin/env bash
-# ==============================================================================
-# Script Setup Otomatis Smart Classroom Face Recognition & Access Control
-# Target OS: Raspberry Pi OS (Debian Bookworm/Bullseye 64-bit / 32-bit)
-# ==============================================================================
 
 set -e
 
-# Warna output terminal
 GREEN='\033[0;32m'
 BLUE='\033[0;34m'
 YELLOW='\033[1;33m'
@@ -30,7 +25,6 @@ echo -e "${BLUE}================================================================
 echo -e "Tips: Anda bisa menjalankan langkah tertentu, misal: ./setup_raspberry_pi.sh 7"
 echo ""
 
-# Pastikan dijalankan bukan sebagai root langsung, tapi memiliki sudo
 if [ "$EUID" -eq 0 ]; then
   echo -e "${YELLOW}Perhatian: Jalankan script ini sebagai user biasa (misal: kali atau pi) dengan hak sudo, bukan root!${NC}"
   echo "Contoh: bash setup_raspberry_pi.sh"
@@ -127,7 +121,6 @@ if [ "$START_STEP" -le 6 ]; then
   echo -e "${GREEN}[6/9] Menyiapkan Virtual Environment Python Backend...${NC}"
   cd "$PROJECT_DIR/backend"
 
-  # Buat konfigurasi .env backend terhubung ke PostgreSQL Docker
   cat <<EOF > .env
 DATABASE_URL=postgresql+psycopg2://facelock:facelock@localhost:5433/facelock
 MATCH_THRESHOLD=0.48
@@ -156,7 +149,6 @@ EOF
 
   mkdir -p captures
 
-  # Inisialisasi Database (Load relasi tabel, pgvector, dan seed jadwal)
   python -c "import database; database.init_db(); print('Database PostgreSQL & pgvector berhasil terhubung dan siap!')"
   deactivate
   cd "$PROJECT_DIR"
@@ -166,7 +158,6 @@ if [ "$START_STEP" -le 7 ]; then
   echo -e "${GREEN}[7/9] Menyiapkan Frontend Next.js...${NC}"
   cd "$PROJECT_DIR/frontend"
 
-  # Konfigurasi .env.local untuk environment Raspberry Pi (kosongkan agar menggunakan relative path via Nginx)
   cat <<EOF > .env.local
 NEXT_PUBLIC_API_URL=
 EOF
@@ -192,7 +183,6 @@ server {
 
     client_max_body_size 20M;
 
-    # 1. Routing API ke FastAPI Backend (Uvicorn)
     location /api/ {
         proxy_pass http://127.0.0.1:8000/api/;
         proxy_http_version 1.1;
@@ -205,7 +195,6 @@ server {
         proxy_read_timeout 60s;
     }
 
-    # Endpoint recognise langsung untuk ESP32-CAM
     location /recognize {
         proxy_pass http://127.0.0.1:8000/recognize;
         proxy_http_version 1.1;
@@ -215,7 +204,6 @@ server {
         proxy_read_timeout 60s;
     }
 
-    # 2. Routing Web Dashboard Frontend (Next.js)
     location / {
         proxy_pass http://127.0.0.1:3000;
         proxy_http_version 1.1;
@@ -229,7 +217,6 @@ server {
 }
 EOF"
 
-  # Hapus default nginx site jika ada dan aktifkan smartclassroom
   sudo rm -f /etc/nginx/sites-enabled/default
   sudo ln -sf "$NGINX_CONF" /etc/nginx/sites-enabled/smartclassroom
   sudo nginx -t
@@ -240,12 +227,10 @@ fi
 if [ "$START_STEP" -le 9 ]; then
   echo -e "${GREEN}[9/9] Membuat Systemd Service untuk Backend & Frontend (Auto-Start on Boot)...${NC}"
 
-  # Service Backend FastAPI
   BACKEND_SERVICE="/etc/systemd/system/smartclassroom-backend.service"
   sudo bash -c "cat << EOF > $BACKEND_SERVICE
 [Unit]
 Description=Smart Classroom FastAPI Backend Service
-# Wajib tunggu jaringan/Wi-Fi benar-benar online DAN Docker database sudah aktif
 After=network-online.target docker.service
 Wants=network-online.target docker.service
 
@@ -254,7 +239,6 @@ Type=simple
 User=$CURRENT_USER
 WorkingDirectory=$PROJECT_DIR/backend
 Environment=PATH=$PROJECT_DIR/backend/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
-# Jeda 25 detik saat boot agar Raspberry Pi tenang, SSH siap, dan DB PostgreSQL warm-up
 ExecStartPre=/bin/sleep 25
 ExecStart=$PROJECT_DIR/backend/venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000 --workers 2
 Restart=always
@@ -264,12 +248,10 @@ RestartSec=5
 WantedBy=multi-user.target
 EOF"
 
-  # Service Frontend Next.js
   FRONTEND_SERVICE="/etc/systemd/system/smartclassroom-frontend.service"
   sudo bash -c "cat << EOF > $FRONTEND_SERVICE
 [Unit]
 Description=Smart Classroom Next.js Frontend Service
-# Tunggu jaringan online dan backend sudah mulai jalan
 After=network-online.target smartclassroom-backend.service
 Wants=network-online.target
 
@@ -278,7 +260,6 @@ Type=simple
 User=$CURRENT_USER
 WorkingDirectory=$PROJECT_DIR/frontend
 Environment=PATH=/usr/bin:/usr/local/bin:$PROJECT_DIR/frontend/node_modules/.bin
-# Jeda 30 detik agar backend dan database siap terlebih dahulu
 ExecStartPre=/bin/sleep 30
 ExecStart=/usr/bin/npm run start -- -p 3000
 Restart=always
@@ -288,7 +269,6 @@ RestartSec=5
 WantedBy=multi-user.target
 EOF"
 
-  # Reload systemd and enable services
   sudo systemctl daemon-reload
   sudo systemctl enable smartclassroom-backend
   sudo systemctl restart smartclassroom-backend

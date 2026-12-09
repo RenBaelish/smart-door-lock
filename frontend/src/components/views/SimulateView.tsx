@@ -61,7 +61,7 @@ function FaceBoxesOverlay({
   return (
     <>
       {boxes.map((b, idx) => {
-        // The preview is mirrored: flip the x coordinate.
+
         const x = MIRRORED ? frameWidth - b.right : b.left;
         const boxWidth = b.right - b.left;
         const boxHeight = b.bottom - b.top;
@@ -89,7 +89,6 @@ function FaceBoxesOverlay({
               height: `${(boxHeight / frameHeight) * 100}%`,
             }}
           >
-            {/* Box Header Label */}
             <div
               className={`absolute -top-7 left-[-2px] whitespace-nowrap rounded-t px-2 py-0.5 text-[11px] font-bold text-white shadow-sm flex items-center gap-1.5 ${tagColor}`}
             >
@@ -101,7 +100,6 @@ function FaceBoxesOverlay({
               )}
             </div>
 
-            {/* Grid corner markers for high-tech HUD look */}
             <div className="absolute top-0 left-0 h-2 w-2 border-t-2 border-l-2 border-white" />
             <div className="absolute top-0 right-0 h-2 w-2 border-t-2 border-r-2 border-white" />
             <div className="absolute bottom-0 left-0 h-2 w-2 border-b-2 border-l-2 border-white" />
@@ -165,7 +163,6 @@ function StatusPanel({
     icon = "x";
   }
 
-  // Format 16x2 I2C LCD lines from backend response or fallback
   const lcdLine1 =
     active && result?.lcd_line1
       ? result.lcd_line1
@@ -213,7 +210,6 @@ function StatusPanel({
 
   return (
     <div className="space-y-4">
-      {/* Visual Status Banner */}
       <div
         className={`flex items-start gap-4 rounded-xl border p-4 transition-colors duration-300 ${tone}`}
         role="status"
@@ -228,7 +224,6 @@ function StatusPanel({
         </div>
       </div>
 
-      {/* Hardware LCD I2C 16x2 Preview Simulation */}
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2 mb-3">
           <span className="text-xs font-bold text-emerald-800">
@@ -255,7 +250,6 @@ function StatusPanel({
         </div>
       </div>
 
-      {/* Serial Monitor & JSON Output Preview (Clean Table Format + Raw JSON) */}
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2 mb-3">
           <span className="text-xs font-bold text-slate-900">
@@ -333,41 +327,33 @@ export default function SimulateView() {
   const inFlight = useRef(false);
   const eventKey = useRef(0);
 
-  // Modes: "stream" (continuous) vs "capture" (single photo test)
   const [mode, setMode] = useState<"stream" | "capture">("stream");
   const [runningStream, setRunningStream] = useState(false);
   const [captureCameraOn, setCaptureCameraOn] = useState(true);
   const [cameraReady, setCameraReady] = useState(false);
 
-  // Single captured frame test state
   const [capturedImage, setCapturedImage] = useState<{ url: string; blob: Blob } | null>(null);
   const [isEvaluatingCapture, setIsEvaluatingCapture] = useState(false);
 
-  // Room & Testing flags
   const [room, setRoom] = useState("GSG210");
   const [bypassSchedule, setBypassSchedule] = useState(false);
 
-  // Results
   const [result, setResult] = useState<RecognizeResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [latency, setLatency] = useState<number | null>(null);
   const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
   const [framesSent, setFramesSent] = useState(0);
 
-  // Local in-memory simulation events (NEVER pollutes /logs)
   const [simulationEvents, setSimulationEvents] = useState<SessionEvent[]>([]);
 
-  // Door LED state (Green = Unlocked/Approved, Red = Locked/Denied)
   const [unlocked, setUnlocked] = useState(false);
   const unlockTimer = useRef<number | null>(null);
 
-  // Release object URL
   useEffect(() => {
     if (!capturedImage) return;
     return () => URL.revokeObjectURL(capturedImage.url);
   }, [capturedImage]);
 
-  // Continuous stream loop (mode === "stream")
   useEffect(() => {
     if (!runningStream || !cameraReady || mode !== "stream") return;
 
@@ -382,7 +368,7 @@ export default function SimulateView() {
         if (!frame || disposed) return;
 
         const started = performance.now();
-        // Simpan ke audit log agar tersinkron ke Dashboard (/dashboard) dan Riwayat Akses (/logs)
+
         const res = await api.recognize(frame.blob, {
           room,
           bypassSchedule,
@@ -398,7 +384,6 @@ export default function SimulateView() {
         setFramesSent((n) => n + 1);
         setError(null);
 
-        // Catat semua 5 kondisi (success, out_of_schedule, invalid, tailgating, no_face) ke log sesi simulasi
         setSimulationEvents((prev) =>
           [
             {
@@ -463,7 +448,6 @@ export default function SimulateView() {
     setLatency(null);
   };
 
-  // Single Frame Capture Test
   const handleSingleCapture = async () => {
     try {
       setIsEvaluatingCapture(true);
@@ -479,7 +463,7 @@ export default function SimulateView() {
       setCapturedImage({ blob: frame.blob, url: blobUrl });
 
       const started = performance.now();
-      // Simpan ke audit log agar tersinkron ke Dashboard (/dashboard) dan Riwayat Akses (/logs)
+
       const res = await api.recognize(frame.blob, {
         room,
         bypassSchedule,
@@ -491,7 +475,6 @@ export default function SimulateView() {
       setLastUpdate(new Date());
       setFramesSent((n) => n + 1);
 
-      // Catat semua 5 kondisi (termasuk no_face) ke dalam Aktivitas Sesi Simulasi
       setSimulationEvents((prev) =>
         [
           {
@@ -524,7 +507,6 @@ export default function SimulateView() {
     }
   };
 
-  // Determine boxes to render
   const boxesToRender: FaceBox[] =
     result?.all_boxes && result.all_boxes.length > 0
       ? result.all_boxes
@@ -572,9 +554,7 @@ export default function SimulateView() {
         description="Simulator live kamera pemindai wajah ESP32-CAM untuk ruang GSG 210 & GSG 211. Uji seluruh kondisi keamanan pintu (indikator LED Hijau / LED Merah & layar LCD I2C 16x2) yang otomatis tercatat ke Dashboard dan Riwayat Akses."
       />
 
-      {/* Top Grid: Left (Camera Feed) & Right (Status, LCD I2C 16x2 & Serial Monitor) */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3 mb-6 items-start">
-        {/* Left Card: Camera / Capture Feed (2 cols) */}
         <section className="card xl:col-span-2" aria-labelledby="feed-heading">
           <div className="card-header flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -584,7 +564,6 @@ export default function SimulateView() {
               </p>
             </div>
 
-            {/* Mode Switcher Tabs */}
             <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 text-xs">
               <button
                 type="button"
@@ -621,7 +600,6 @@ export default function SimulateView() {
           </div>
 
           <div className="card-body space-y-4">
-            {/* Status Bar for Stream/Capture & Room */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 border border-slate-200 px-3 py-1 text-xs font-mono font-semibold text-slate-800">
                 <span
@@ -647,10 +625,8 @@ export default function SimulateView() {
               </span>
             </div>
 
-            {/* Camera View (Responsive Full Width) */}
             {capturedImage ? (
               <div className="relative overflow-hidden rounded-lg bg-slate-950 aspect-[4/3] max-h-[460px] w-full flex items-center justify-center">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={capturedImage.url}
                   alt="Captured frame test"
@@ -685,7 +661,6 @@ export default function SimulateView() {
               </Webcam>
             )}
 
-            {/* Controls Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <div className="flex flex-wrap items-center gap-2">
                 {mode === "stream" ? (
@@ -773,7 +748,6 @@ export default function SimulateView() {
                 )}
               </div>
 
-              {/* Room & Bypass Selector */}
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-1.5">
                   <label htmlFor="simulate-room" className="text-xs font-semibold text-slate-600">
@@ -808,7 +782,6 @@ export default function SimulateView() {
           </div>
         </section>
 
-        {/* Right Column: Status Banner, LCD I2C 16x2 & Serial Monitor */}
         <div className="space-y-6">
           <StatusPanel
             active={
@@ -823,9 +796,7 @@ export default function SimulateView() {
         </div>
       </div>
 
-      {/* Bottom Grid (Below Camera Feed): Status Kunci Pintu (Indikator LED) & Aktivitas Sesi Simulasi */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8 items-start">
-        {/* Door Lock LED Status Card */}
         <section className="card" aria-labelledby="lock-heading">
           <div className="card-header">
             <div>
@@ -855,7 +826,6 @@ export default function SimulateView() {
           </dl>
         </section>
 
-        {/* Session Simulation Events (Local) */}
         <section className="card" aria-labelledby="events-heading">
           <div className="card-header">
             <div>
@@ -944,7 +914,6 @@ export default function SimulateView() {
         </section>
       </div>
 
-      {/* 5 Comprehensive Smart Classroom Door Lock Scenarios Reference */}
       <section className="card p-6" aria-labelledby="scenarios-heading">
         <div className="mb-4">
           <h3 id="scenarios-heading" className="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -957,7 +926,6 @@ export default function SimulateView() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-          {/* Kondisi 1 */}
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-semibold text-emerald-800 bg-emerald-100 rounded-md px-2 py-0.5 shrink-0">
@@ -974,7 +942,6 @@ export default function SimulateView() {
             </p>
           </div>
 
-          {/* Kondisi 2 */}
           <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-semibold text-amber-800 bg-amber-100 rounded-md px-2 py-0.5 shrink-0">
@@ -991,7 +958,6 @@ export default function SimulateView() {
             </p>
           </div>
 
-          {/* Kondisi 3 */}
           <div className="rounded-xl border border-red-200 bg-red-50/60 p-4 flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-semibold text-red-800 bg-red-100 rounded-md px-2 py-0.5 shrink-0">
@@ -1008,7 +974,6 @@ export default function SimulateView() {
             </p>
           </div>
 
-          {/* Kondisi 4 */}
           <div className="rounded-xl border border-purple-200 bg-purple-50/60 p-4 flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-semibold text-purple-800 bg-purple-100 rounded-md px-2 py-0.5 shrink-0">
@@ -1025,7 +990,6 @@ export default function SimulateView() {
             </p>
           </div>
 
-          {/* Kondisi 5 */}
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-semibold text-slate-700 bg-slate-200 rounded-md px-2 py-0.5 shrink-0">

@@ -20,7 +20,6 @@ export default function PacketsPage() {
         <WiresharkTable />
       </div>
 
-      {/* Dissector Explanation */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
         <div className="card p-5">
           <div className="caps text-[10px] text-sage mb-1">Layer 2 - Datalink</div>

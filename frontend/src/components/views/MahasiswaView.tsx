@@ -42,7 +42,6 @@ export default function MahasiswaView() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
 
-  // Form states for adding Mahasiswa (no pre-filled default for kelas and prodi)
   const [name, setName] = useState("");
   const [nim, setNim] = useState("");
   const [kelas, setKelas] = useState("");
@@ -50,12 +49,10 @@ export default function MahasiswaView() {
   const [jurusan, setJurusan] = useState("Teknik Informatika dan Komputer");
   const [submitting, setSubmitting] = useState(false);
 
-  // Filter & Search
   const [activeTab, setActiveTab] = useState<"all" | "with_face" | "no_face">("all");
   const [kelasFilter, setKelasFilter] = useState<string>("Semua");
   const [search, setSearch] = useState("");
 
-  // Edit / Detail Dialog state
   const [editingStudent, setEditingStudent] = useState<User | null>(null);
   const [editName, setEditName] = useState("");
   const [editNim, setEditNim] = useState("");
@@ -67,14 +64,12 @@ export default function MahasiswaView() {
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
   const [imageCacheBuster, setImageCacheBuster] = useState(0);
 
-  // Inline Webcam capture inside Edit Dialog
   const webcamRef = useRef<WebcamHandle>(null);
   const [cameraOpenInDialog, setCameraOpenInDialog] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
   const [isCapturingFace, setIsCapturingFace] = useState(false);
   const [dialogMessage, setDialogMessage] = useState<Notice>(null);
 
-  // Delete state
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -316,7 +311,6 @@ export default function MahasiswaView() {
         }
       />
 
-      {/* Stats Summary */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 mb-6">
         <div className="card p-4 flex items-center justify-between">
           <div>
@@ -352,7 +346,6 @@ export default function MahasiswaView() {
         </div>
       </div>
 
-      {/* Global Alerts */}
       {notice && (
         <div
           role="alert"
@@ -381,9 +374,7 @@ export default function MahasiswaView() {
         </div>
       )}
 
-      {/* Main Two-Column Layout: LEFT = Daftar Mahasiswa (2 cols), RIGHT = Tambah Data Mahasiswa (1 col) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 items-start">
-        {/* Students Table Card (LEFT - 2 cols) */}
         <section className="card lg:col-span-2" aria-labelledby="table-mhs-heading">
           <div className="card-header flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -394,7 +385,6 @@ export default function MahasiswaView() {
             </div>
           </div>
 
-          {/* Filter & Search Bar */}
           <div className="border-b border-primary-100 bg-slate-50/50 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -548,7 +538,6 @@ export default function MahasiswaView() {
           </div>
         </section>
 
-        {/* Form Card (RIGHT - 1 col) */}
         <section className="card lg:col-span-1" aria-labelledby="form-mhs-heading">
           <div className="card-header">
             <div>
@@ -670,7 +659,6 @@ export default function MahasiswaView() {
         </section>
       </div>
 
-      {/* Modal Dialog: Detail / Edit Mahasiswa & Face Capture Preview/Update/Reset */}
       {editingStudent && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in overflow-y-auto"
@@ -716,13 +704,12 @@ export default function MahasiswaView() {
                 </div>
               )}
 
-              {/* Section 1: Current Face Capture Preview & Update/Reset Controls */}
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-4">
                     <div className="relative h-24 w-24 shrink-0 rounded-xl overflow-hidden border border-slate-300 bg-white flex items-center justify-center shadow-xs">
                       {editingStudent.has_face && !imageLoadFailed ? (
-                        // eslint-disable-next-line @next/next/no-img-element
+
                         <img
                           src={`${API_BASE}/api/users/${editingStudent.id}/image?t=${imageCacheBuster}`}
                           alt={`Foto wajah ${editingStudent.name}`}
@@ -790,7 +777,6 @@ export default function MahasiswaView() {
                   </div>
                 </div>
 
-                {/* Live Webcam Capture Box inside Modal */}
                 {cameraOpenInDialog && (
                   <div className="mt-4 pt-4 border-t border-slate-200 space-y-3">
                     <div className="flex items-center justify-between">
@@ -832,7 +818,6 @@ export default function MahasiswaView() {
                 )}
               </div>
 
-              {/* Section 2: Edit Metadata Form */}
               <form id="edit-mhs-form" onSubmit={handleSaveEdit} className="space-y-4">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>

@@ -224,7 +224,6 @@ export default function WiresharkTable({ incomingPacket }: WiresharkTableProps) 
 
   return (
     <div className="overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-950 shadow-xl">
-      {/* Top Header */}
       <div className="border-b border-neutral-800 bg-neutral-900/80 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -241,7 +240,6 @@ export default function WiresharkTable({ incomingPacket }: WiresharkTableProps) 
             </div>
           </div>
 
-          {/* Action Controls */}
           <div className="flex items-center gap-2 text-xs">
             <button
               onClick={() => setIsPaused(!isPaused)}
@@ -283,7 +281,6 @@ export default function WiresharkTable({ incomingPacket }: WiresharkTableProps) 
           </div>
         </div>
 
-        {/* Filter Input */}
         <div className="mt-4 flex items-center gap-2">
           <div className="relative flex-1">
             <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-500">
@@ -311,7 +308,6 @@ export default function WiresharkTable({ incomingPacket }: WiresharkTableProps) 
         </div>
       </div>
 
-      {/* Packet Stream Table */}
       <div className="h-64 overflow-y-auto font-mono text-[11px] bg-neutral-950">
         <table className="w-full text-left">
           <thead className="sticky top-0 z-10 bg-neutral-900 text-[10px] uppercase tracking-wider text-sage border-b border-neutral-800">
@@ -369,7 +365,6 @@ export default function WiresharkTable({ incomingPacket }: WiresharkTableProps) 
         </table>
       </div>
 
-      {/* Dissector Tree Details */}
       <div className="border-t border-neutral-800 bg-neutral-900/60 p-4 text-xs">
         <div className="mb-3 flex items-center justify-between text-neutral-400">
           <div className="flex items-center gap-2 font-display text-xs font-semibold text-white">
@@ -385,7 +380,6 @@ export default function WiresharkTable({ incomingPacket }: WiresharkTableProps) 
 
         {selectedPacket ? (
           <div className="space-y-2 font-mono text-[11px]">
-            {/* Frame */}
             <details open className="group rounded-md border border-neutral-800 bg-neutral-900/80 p-2.5">
               <summary className="cursor-pointer text-neutral-200 hover:text-white select-none flex items-center gap-2">
                 <Icon name="chevronRight" className="h-3.5 w-3.5 text-secondary-400 transition-transform group-open:rotate-90" />
@@ -398,7 +392,6 @@ export default function WiresharkTable({ incomingPacket }: WiresharkTableProps) 
               </div>
             </details>
 
-            {/* Ethernet */}
             <details open className="group rounded-md border border-neutral-800 bg-neutral-900/80 p-2.5">
               <summary className="cursor-pointer text-neutral-200 hover:text-white select-none flex items-center gap-2">
                 <Icon name="chevronRight" className="h-3.5 w-3.5 text-secondary-400 transition-transform group-open:rotate-90" />
@@ -411,7 +404,6 @@ export default function WiresharkTable({ incomingPacket }: WiresharkTableProps) 
               </div>
             </details>
 
-            {/* IPv4 */}
             <details open className="group rounded-md border border-neutral-800 bg-neutral-900/80 p-2.5">
               <summary className="cursor-pointer text-neutral-200 hover:text-white select-none flex items-center gap-2">
                 <Icon name="chevronRight" className="h-3.5 w-3.5 text-secondary-400 transition-transform group-open:rotate-90" />
@@ -424,7 +416,6 @@ export default function WiresharkTable({ incomingPacket }: WiresharkTableProps) 
               </div>
             </details>
 
-            {/* Application */}
             {selectedPacket.details?.application && (
               <details open className="group rounded-md border border-mint/30 bg-mint/5 p-2.5">
                 <summary className="cursor-pointer text-mint hover:text-white select-none flex items-center gap-2">

@@ -2,14 +2,12 @@
 import os
 import sys
 
-# Ensure backend folder in sys.path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from database import SessionLocal, init_db
 from models import ClassSchedule, User
 
 GSG_SCHEDULES = [
-    # ================= RUANG GSG210 (Pintu 1 / IP: 192.168.30.2) =================
     {"kelas": "TI 3C", "day": "Senin", "slot": "1 - 4", "start_time": "07:30", "end_time": "10:50", "subject": "Desain UI/UX", "lecturer": "Iwan Sonjaya", "room": "GSG210", "sks": 2},
     {"kelas": "TI 1B", "day": "Senin", "slot": "7 - 12", "start_time": "13:20", "end_time": "18:55", "subject": "Sistem Operasi", "lecturer": "Dr. Defiana", "room": "GSG210", "sks": 3},
     {"kelas": "TI 3A", "day": "Selasa", "slot": "1 - 4", "start_time": "07:30", "end_time": "10:50", "subject": "Kecerdasan Buatan", "lecturer": "Dr. Dewi", "room": "GSG210", "sks": 2},
@@ -20,7 +18,6 @@ GSG_SCHEDULES = [
     {"kelas": "TMD 3B", "day": "Jumat", "slot": "1 - 4", "start_time": "07:30", "end_time": "10:50", "subject": "Grafika Komputer", "lecturer": "Mahbubul Wathoni", "room": "GSG210", "sks": 2},
     {"kelas": "TMD 3C", "day": "Jumat", "slot": "6 - 9", "start_time": "13:20", "end_time": "16:55", "subject": "Grafika Komputer", "lecturer": "Mahbubul Wathoni", "room": "GSG210", "sks": 2},
 
-    # ================= RUANG GSG211 (Pintu 2 / IP: 192.168.30.3) =================
     {"kelas": "TMD 1B", "day": "Senin", "slot": "1 - 6", "start_time": "07:30", "end_time": "13:20", "subject": "Menggambar", "lecturer": "Yulianto Hadiprawiro", "room": "GSG211", "sks": 3},
     {"kelas": "TI 3B", "day": "Senin", "slot": "7 - 10", "start_time": "13:20", "end_time": "16:55", "subject": "Manajemen Proyek TIK", "lecturer": "Abdul Hadi", "room": "GSG211", "sks": 2},
     {"kelas": "TMD 3B", "day": "Selasa", "slot": "1 - 4", "start_time": "07:30", "end_time": "10:50", "subject": "Kewarganegaraan", "lecturer": "Dinda Kadarwati", "room": "GSG211", "sks": 2},
@@ -36,7 +33,6 @@ def seed():
     init_db()
     db = SessionLocal()
     try:
-        # Clear existing schedules to avoid duplicates
         db.query(ClassSchedule).delete()
         db.commit()
 

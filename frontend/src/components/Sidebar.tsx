@@ -21,7 +21,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: "Manajemen Pengguna",
     items: [
-      // { href: "/users", label: "Data Pengguna (Admin)", icon: "key" },
+
       { href: "/mahasiswa", label: "Data Mahasiswa", icon: "academicCap" },
       { href: "/dosen", label: "Data Dosen", icon: "shield" },
     ],
@@ -33,7 +33,6 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     ],
   },
 ];
-
 
 const STORAGE_KEY = "facelock.sidebar.collapsed";
 
@@ -61,7 +60,6 @@ function useApiStatus(intervalMs = 10000): ApiState {
   return state;
 }
 
-/** Renders /asset/hamburger.svg as a mask so it inherits the current text colour. */
 function HamburgerIcon({ className = "h-5 w-5" }: { className?: string }) {
   return (
     <span
@@ -95,12 +93,10 @@ export default function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Restore the last collapsed state.
   useEffect(() => {
     setCollapsed(window.localStorage.getItem(STORAGE_KEY) === "1");
   }, []);
 
-  // Close the mobile drawer when navigating.
   useEffect(() => {
     setMobileOpen(false);
   }, [pathname]);
@@ -163,13 +159,11 @@ export default function Sidebar() {
 
   return (
     <>
-      {/* ---------------- Desktop sidebar ---------------- */}
       <aside
         className={`sticky top-0 hidden h-screen shrink-0 flex-col bg-neutral-950 text-neutral-300 transition-[width] duration-300 ease-in-out md:flex ${
           collapsed ? "w-[76px]" : "w-64"
         }`}
       >
-        {/* Brand: logo + name when open, hamburger only when closed */}
         <div
           className={`flex h-16 items-center border-b border-neutral-800 ${
             collapsed ? "justify-center px-0" : "justify-between gap-3 px-4"
@@ -198,7 +192,6 @@ export default function Sidebar() {
 
         {renderNav(collapsed)}
 
-        {/* Footer: API status */}
         <div className={`border-t border-neutral-800 ${collapsed ? "px-0 py-4" : "p-4"}`}>
           {collapsed ? (
             <div className="flex justify-center" title={`${api.label} - ${API_BASE || "Origin Host"}`}>
@@ -216,7 +209,6 @@ export default function Sidebar() {
         </div>
       </aside>
 
-      {/* ---------------- Mobile header + drawer ---------------- */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-neutral-800 bg-neutral-950 px-4 text-neutral-300 md:hidden">
         <div className="flex items-center gap-3">
           <button

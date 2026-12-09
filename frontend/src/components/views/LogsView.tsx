@@ -30,10 +30,8 @@ export default function LogsView() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Photo preview modal state
   const [selectedPhotoLog, setSelectedPhotoLog] = useState<AccessLog | null>(null);
 
-  // Clear logs confirmation dialog state
   const [isClearLogsOpen, setIsClearLogsOpen] = useState(false);
   const [clearingLogs, setClearingLogs] = useState(false);
 
@@ -42,7 +40,7 @@ export default function LogsView() {
       const r = await api.rooms();
       if (r && r.length > 0) setRooms(r);
     } catch {
-      // Keep defaults
+
     }
   }, []);
 
@@ -55,7 +53,7 @@ export default function LogsView() {
         failed_24h: s.failed_24h,
       });
     } catch {
-      // Ignore stat error
+
     }
   }, []);
 
@@ -86,7 +84,6 @@ export default function LogsView() {
     load();
   }, [load]);
 
-  // Auto-refresh setiap 5 detik agar request dari ESP32-CAM langsung muncul di tabel
   useEffect(() => {
     const id = window.setInterval(() => {
       load();
@@ -161,7 +158,6 @@ export default function LogsView() {
       {error && <div className="alert alert-error mb-6">{error}</div>}
       {notice && <div className="alert alert-success mb-6">{notice}</div>}
 
-      {/* 4 Quick Stat Cards */}
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <div className="card p-4">
           <div className="flex items-center justify-between">
@@ -210,7 +206,6 @@ export default function LogsView() {
         </div>
       </div>
 
-      {/* Room Selection Tabs */}
       <div className="mb-6 flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
         <button
           type="button"
@@ -327,7 +322,6 @@ export default function LogsView() {
         </div>
       </section>
 
-      {/* Confirmation Dialog: Clear All Logs */}
       <ConfirmDialog
         isOpen={isClearLogsOpen}
         onClose={() => setIsClearLogsOpen(false)}
@@ -341,7 +335,6 @@ export default function LogsView() {
         loading={clearingLogs}
       />
 
-      {/* Photo Capture Preview Modal Popup */}
       <PhotoModal
         log={selectedPhotoLog}
         onClose={() => setSelectedPhotoLog(null)}
